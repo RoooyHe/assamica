@@ -2,11 +2,13 @@
 import { useState, useEffect, useRef } from 'react'
 import { ArrowLeft, ChevronRight, RefreshCw, Trash2, Upload, Check } from 'lucide-react'
 import { money } from '../lib/catalog'
+import InquirySheet from './InquirySheet'
 import { DeliveryProgress } from './Shipping'
 import { BuyerService } from './Service'
 import { BuyerBilling } from './Billing'
 import Invoices from './Invoices'
 import { type Ticket, type Progress, type Slot, slotNames, originalLimit } from '../lib/customer'
+import TastingPanel from './TastingPanel'
 const cache = 'assamica:orders:1'
 const time = (n: number) =>
   new Date(n).toLocaleString('zh-CN', {
@@ -36,6 +38,20 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   const container = useRef<HTMLDivElement>(null)
   const [offline, setOffline] = useState(false)
   const [receiptMessage, setReceiptMessage] = useState('')
+  const [tasteBusy, setTasteBusy] = useState(false)
+  async function taste(action: unknown) {
+    if (tasteBusy) return
+    setTasteBusy(true)
+    try {
+      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/tasting', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + ticket.tracking, 'X-Order': ticket.id, 'Content-Type': 'application/json' },
+        body: JSON.stringify(action), signal: AbortSignal.timeout(20000),
+      })
+      const data = await res.json()
+      if (!res.ok) return fail(data.error || '品鉴操作未完成。')
+      show(data)
+    } catch { fail('网络异常，请稍后重试。') } finally { setTasteBusy(false) }
+  }
   async function service(
     body: FormData | { num: number; carrier: string; waybill: string },
     mode: 'billing' | 'service' | 'invoice' = 'service',
@@ -226,8 +242,17 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
               <span>{order.state === '已关闭' ? order.state : (order.shipping?.status ?? order.state)}</span>
             </h3>
             <p>
-              {order.pack} · {order.quantity} {order.purchaseUnit}　预估 {money(order.total)}
+              {order.pack} · {order.quantity} {order.purchaseUnit}　
+              {order.inquiryMode === '开发新茶款' ? '研发待询价' : '预估 ' + money(order.total)}
+              <br />
+              {[order.inquiryMode, order.sampleKind, order.reviewDate && order.reviewDate + ' 看样',
+                order.arrival && order.arrival + ' 期望到货'].filter(Boolean).join(' · ')}
             </p>
+            {!['已完工', '已关闭', '已取消'].includes(order.state) && (
+              <p>厂家供货 · {order.supplyStatus || '待核实'}　承诺到货日 · {order.promised || '待确认'}</p>
+            )}
+            {order.sheet && <InquirySheet id={order.id} sheet={order.sheet} />}
+            <TastingPanel order={order} busy={tasteBusy} act={taste} />
             {order.work && (
               <div className="buyerProduction" aria-live="polite">
                 <b>生产进度 · {Math.floor((order.work.completed * 100) / order.quantity)}%</b>
