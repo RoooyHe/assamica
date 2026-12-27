@@ -392,7 +392,7 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
   const total = lines.reduce((sum, r) => sum + r.count * r.unit, 0)
   return { lot, second, pack, lines, total, edition, units }
 }
-export function describe(a: Art) {
+export function printOptions(a: Art) {
   return [
     palettes[a.color].name,
     a.material !== undefined ? materials[a.material] : '',
@@ -401,11 +401,12 @@ export function describe(a: Art) {
     a.foil ? '标题烫金' : '彩印',
     a.logo ? '企业 Logo' : '',
     a.layout?.horizontal ? '横排' : '',
-    '「' + a.title + '」',
-    a.sign,
   ]
     .filter(Boolean)
     .join(' · ')
+}
+export function describe(a: Art) {
+  return [printOptions(a), '「' + a.title + '」', a.sign].filter(Boolean).join(' · ')
 }
 export function letter(c: Config, contact: Contact, book: Catalog = defaultCatalog) {
   const { lot, second, pack, lines, total, units } = quote(c, book)

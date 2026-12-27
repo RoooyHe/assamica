@@ -1,3 +1,4 @@
+import { message } from '../server/proofs.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -82,6 +83,8 @@ test('动态新批次、分取整、邮件快照、下架、旧单重试一致',
     assert.equal(place(db, { ...request, key: randomUUID(), edition: current(db).edition }).code, 409)
     assert.equal(place(db, request).code, 200)
     assert.equal(db.prepare('SELECT body FROM mail').get()?.body, oldBody)
+    const saved = message(db, String(db.prepare('SELECT id FROM mail').get()!.id))
+    assert.ok(saved.html?.includes('南糯山') && saved.html.includes('¥15,093'))
   } finally {
     db.close()
     rmSync(path, { recursive: true, force: true })

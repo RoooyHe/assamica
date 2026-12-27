@@ -91,7 +91,10 @@ test('混装独立设计的三张校样与报价同步保存在采购单和邮�
     assert.equal(order.total, input.expectedFen)
     assert.match(order.body, /第二饼棉纸.*竹露清和/)
     assert(!order.body.includes('共用棉纸'))
-    const files = message(db, id).attachments
+    const { attachments: files, html } = message(db, id)
+    assert.ok(html && html.includes('第二饼棉纸') && html.includes('竹露清和'))
+    assert.ok(html.includes(c.second) && html.includes('3 份附件'))
+    assert.ok(!html.includes('共用棉纸'))
     assert.equal(files.length, 3)
     assert.match(files[2].filename, /second.jpg/)
     assert(!files[2].content.equals(files[0].content))

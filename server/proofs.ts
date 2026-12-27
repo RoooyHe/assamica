@@ -2,6 +2,7 @@ import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import nodemailer from 'nodemailer'
+import { purchaseEmail } from './purchaseEmail.ts'
 import { gussetSize } from '../lib/placement.ts'
 import { drawGusset, drawArt, size, type Surface } from '../lib/artwork.ts'
 import { printLot, type Config, type Art, type Lot } from '../lib/catalog.ts'
@@ -61,7 +62,7 @@ export function renderProofs(config: Config, lot: Lot, second?: Lot) {
 export function message(db: DatabaseSync, id: string) {
   const row = db
     .prepare(
-      'SELECT body,innerArt,boxArt,secondArt FROM mail LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE id=?',
+      'SELECT body,snapshot,innerArt,boxArt,secondArt FROM mail JOIN orders USING(id) LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE id=?',
     )
     .get(id)!
   const attachments = ['innerArt', 'boxArt', 'secondArt'].flatMap((key, i) => {
@@ -70,7 +71,11 @@ export function message(db: DatabaseSync, id: string) {
       ? [{ filename: id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i], content: Buffer.from(img) }]
       : []
   })
+  const order = JSON.parse(String(row.snapshot))
+  // Older orders may have only the original text and no per-package unit count.
+  const html = order.estimate?.units ? purchaseEmail(id, order, attachments.length) : undefined
   return {
+    html,
     subject: '【定制采购】' + id + ' · 请确认',
     text: String(row.body) + (attachments.length ? '\n\n附件为效果校样，印刷前需复核。' : ''),
     attachments,

@@ -5,9 +5,37 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { active, configSchema, edition, initial, quote, letter } from '../lib/catalog.ts'
+import { purchaseEmail } from '../server/purchaseEmail.ts'
 import { openStore, place } from '../server/orders.ts'
 import { draftMail, message } from '../server/proofs.ts'
 
+test('采购邮件分列展示金额，原样保留客户文字和换行，隐藏空落款', () => {
+  const config = active({ ...initial(), form: 'loose' })
+  config.gift = null
+  config.inner.sign = ''
+  const contact = {
+    name: '茶 & 叶',
+    address: 'buyer@example.com',
+    date: '2027-03-10',
+    note: '先打样\r\n<特别说明>',
+  }
+  const html = purchaseEmail(
+    'AS-00000000-0000',
+    { request: { config, contact }, estimate: quote(config) },
+    1,
+  )
+  for (const part of [
+    '茶 &amp; 叶',
+    '先打样<br>&lt;特别说明&gt;',
+    '2027-03-10',
+    '不配礼盒',
+    '1 份附件',
+    '题字「云山藏韵」',
+  ])
+    assert.ok(html.includes(part))
+  assert.doesNotMatch(html, /落款|<特别说明>/)
+  assert.match(html, /散茶 · 生茶<\/td>.*¥39<\/td>.*20<\/td>.*¥780<\/td>/)
+})
 test('20 套计价、无盒、跨档和两套独立文案', () => {
   const d = initial()
   assert.equal(quote(active(d)).total, 298000)
@@ -58,6 +86,9 @@ test('事务保存邮件和订单，重复请求返回原单，金额和联系�
     assert.equal(message(db, String(a.id)).attachments.length, 2)
     const mail = Buffer.from(await draftMail(db, String(a.id)), 'base64').toString()
     assert.match(mail, /X-Unsent: 1/)
+    assert.match(mail, /multipart\/alternative/)
+    assert.match(mail, /text\/plain; charset=utf-8/i)
+    assert.match(mail, /text\/html; charset=utf-8/i)
     assert.match(mail, /box.jpg/)
     assert.match(mail, /inner.jpg/)
     db.exec("CREATE TRIGGER reject BEFORE INSERT ON mail BEGIN SELECT RAISE(ABORT,'mail error'); END")
