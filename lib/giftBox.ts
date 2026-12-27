@@ -160,7 +160,7 @@ export function caseBox(
   group.add(insert)
   if (form === 'cake') slab(group, 4.76 + extra, 4.76, 0.65, 0, 2.57, -0.445, bed)
 
-  if (form === 'loose') slab(group, 4.76, 4.76, 0.55, 0, 2.57, -0.475, bed)
+  if (form === 'loose') slab(group, 4.76, 4.76, 0.25, 0, 2.57, -0.625, bed)
   if (pair) slab(group, 9.65, 0.066, 0.097, 0, 5.1, 0.754, wall)
   const hinge = new T.Group()
   hinge.name = 'hinge'

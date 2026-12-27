@@ -1,14 +1,18 @@
 import * as T from 'three'
-import { size } from './placement.ts'
+import { size, gussetSize } from './placement.ts'
 
 const sheet = size('loose')
 export const bagHeight = 4.5
 export const bagWidth = (bagHeight * sheet.w) / sheet.h
+const footSeal = 9 / 160
+const flapReach = 0.36
+const baseDepth = (bagHeight * gussetSize.w) / sheet.h
+export const sleeveDepth = baseDepth + 0.23
 const smooth = (v: number, start: number, end: number) => T.MathUtils.smoothstep(v, start, end)
 const bell = (v: number) => Math.exp(-v * v)
 
-// t runs from the folded foot to the tear edge. Front and back share the
-// exact perimeter, but the reverse UV runs right to left when viewed from +Z.
+// t runs from the folded foot to the tear edge. Keep the back nearly
+// straight and let the front fall away from it as the leaves fill the foot.
 export function pouchGeometry() {
   const cols = 100,
     rows = 160
@@ -20,9 +24,14 @@ export function pouchGeometry() {
     const start = indices.length
     for (let j = 0; j <= rows; j++) {
       const t = j / rows
-      const toe = smooth(t, 0.065, 0.108)
-      const neck = smooth(t, 0.797, 0.94)
-      const fullness = Math.sqrt(toe * (1 - neck))
+      const toe = smooth(t, footSeal, 0.10625)
+      const neck = smooth(t, 0.82, 0.94)
+      const taper = T.MathUtils.clamp((0.94 - t) / 0.82, 0, 1)
+      const fullness = toe * taper
+      const depth = (baseDepth / 2) * fullness
+      const lean = -0.38 * (1 - taper)
+      // The lower heat seal folds back under the bag in a short Z profile.
+      const bend = -0.325 + flapReach * Math.min(t / footSeal, 1) - 0.035 * toe
       for (let i = 0; i <= cols; i++) {
         const u = i / cols,
           s = 2 * u - 1,
@@ -30,29 +39,29 @@ export function pouchGeometry() {
         const lip = Math.max(0, 1 - Math.abs(i - 68) / 1.25) * 0.064
         const corner = 0.109 * (1 - Math.sqrt(1 - Math.max(0, (edge - 0.88) / 0.12) ** 2))
         const x = s * (bagWidth / 2 - 0.047 * (1 - toe) - 0.012 * neck + 0.006 * Math.sin(13 * t + s))
+        const trim = (corner + 0.012 + 0.012 * Math.cos(5 * s)) * (1 - smooth(t, 0, footSeal))
         const y =
           bagHeight * t +
-          (corner + 0.012 + 0.012 * Math.cos(5 * s)) * (1 - toe) -
+          trim -
           (corner + lip + 0.008 * Math.sin(9 * s)) * smooth(t, 0.966, 1) +
           (0.026 * Math.sin(s * 3 + 0.4) + 0.013 * s) * bell((t - 0.93) / 0.06) +
           0.028 * s * s * bell((t - 0.1) / 0.046)
-        // The lower fin bends under the filled section. At each shoulder
-        // small diagonal pleats die out before reaching the central artwork.
-        const bend = -0.183 * (1 - smooth(t, 0.058, 0.109))
-        const ripple = 0.009 * Math.sin(s * 6 + t * 8) + 0.004 * Math.sin(s * 17 - t * 9)
+        const ripple =
+          (0.009 * Math.sin(s * 6 + t * 8) + 0.004 * Math.sin(s * 17 - t * 9)) *
+          smooth(t, 0.055, 0.14) *
+          (1 - smooth(t, 0.76, 0.91))
         const gathers =
           bell((t - 0.899) / 0.043) *
             (0.036 * Math.sin(9 * s + 13 * t) +
               0.014 * Math.cos(18 * s - 34 * t) +
               0.004 * Math.sin(29 * s + 25 * t)) +
           bell((t - 0.107) / 0.028) * (0.014 * Math.sin(6 * s - 19 * t) + 0.005 * Math.cos(18 * s + 45 * t))
-        const body =
-          0.235 +
-          0.053 * (1 - s * s) +
-          0.018 * Math.sin(t * 9 + side * s * 3) +
-          gathers +
-          0.007 * Math.cos(32 * t + 5 * s) * edge ** 5
-        const cross = Math.sqrt(1 - edge ** 10)
+        const shape =
+          0.036 * (1 - s * s) -
+          0.014 * edge ** 16 +
+          0.009 * Math.sin(t * 9 + side * s * 3) +
+          0.005 * Math.cos(32 * t + 5 * s) * edge ** 5
+        const puff = (shape + gathers) * Math.sqrt(fullness) * (1 - smooth(t, 0.899, 0.94))
         const film = 0.007 * smooth(Math.min(t, 1 - t), 0, 0.009)
         const fin =
           side < 0
@@ -60,9 +69,11 @@ export function pouchGeometry() {
               0.014 * bell((s - 0.15) / 0.013)
             : 0
         const z =
+          lean +
           bend +
+          (trim * flapReach) / (footSeal * bagHeight) +
           ripple +
-          side * cross * (film + fullness * body + fin * smooth(Math.min(t, 1 - t), 0, 0.03))
+          side * (film + depth + puff + fin * smooth(Math.min(t, 1 - t), 0, 0.03))
         const a = vertices.length / 3,
           b = a + cols + 1
         vertices.push(x, y, z)
@@ -75,6 +86,39 @@ export function pouchGeometry() {
     }
     geo.addGroup(start, indices.length - start, side === 1 ? 0 : 1)
   }
+  // Bridge the actual face vertices. Two halves tuck in towards the spine
+  // near the neck, open into a printable panel and fold back into the foot.
+  const stride = cols + 1,
+    face = stride * (rows + 1)
+  const divisions = 32
+  const start = indices.length
+  for (const wall of [-1, 1]) {
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows
+      const front = 3 * (j * stride + (wall === 1 ? cols : 0))
+      const back = front + 3 * face
+      const gap = vertices[front + 2] - vertices[back + 2]
+      const tuck = 0.29 * smooth(t, 0.36, 0.91) * (1 - smooth(t, 0.91, 0.94))
+      const crease = 0.19 * bell((t - 0.076) / 0.017)
+      for (let i = 0; i <= divisions; i++) {
+        // Local u always reads left to right when that side faces the camera.
+        const v = (2 * i) / divisions - 1
+        const ridge = 1 - Math.abs(v)
+        const open = bell((t - 0.23) / 0.18)
+        const gusset = (0.018 * open - tuck - crease) * ridge * smooth(Math.min(t, 1 - t), 0, 0.05)
+        const z = (vertices[front + 2] + vertices[back + 2]) / 2 - (wall * v * gap) / 2
+        const x = vertices[front] + wall * gusset
+        const y = vertices[front + 1] + 0.059 * ridge * bell((t - 0.102) / 0.019) * smooth(t, 0.05, 0.1)
+        const a = vertices.length / 3,
+          b = a + divisions + 1
+        vertices.push(x, y, z)
+        // Retain the glyph aspect ratio on the taper; unused film folds inward.
+        uv.push(0.5 + (v * Math.min(1, gap / baseDepth)) / 2, t)
+        if (i < divisions && j < rows) indices.push(a, a + 1, b, a + 1, b + 1, b)
+      }
+    }
+  }
+  geo.addGroup(start, indices.length - start, 2)
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(indices)
@@ -89,7 +133,7 @@ function sleeve() {
   group.name = 'sleeve'
   const w = bagWidth + 0.13,
     h = bagHeight + 0.38,
-    d = 0.77
+    d = sleeveDepth
   const plastic = (color: number, opacity: number) =>
     new T.MeshBasicMaterial({
       color,
@@ -135,10 +179,11 @@ function sleeve() {
   }
   return group
 }
-export function pouch(front: T.Material, back: T.Texture) {
+export function pouch(front: T.Material, back: T.Texture, gusset: T.Texture) {
   const item = new T.Mesh(pouchGeometry(), [
     front,
     new T.MeshStandardMaterial({ map: back, roughness: 0.54 }),
+    new T.MeshStandardMaterial({ map: gusset, roughness: 0.5 }),
   ])
   item.add(sleeve())
   return item

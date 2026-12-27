@@ -5,6 +5,10 @@ export type Surface = 'box' | 'pair' | 'cake' | 'loose'
 export function size(surface: Surface) {
   return { w: surface === 'pair' ? 2280 : 1200, h: surface === 'loose' ? 2880 : 1200 }
 }
+export const bagAngle = 0.44
+// Both gussets carry the same print. The unfolded strip is one fifth of the bag height.
+export const gussetSize = { w: size('loose').h / 5, h: size('loose').h }
+
 export function titleSize(a: Art, surface: Surface) {
   if (surface === 'loose' && !a.layout?.horizontal)
     return Math.min(230, 966 / Math.max(1, Array.from(a.title.trim()).length))

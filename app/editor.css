@@ -240,11 +240,23 @@
 .presets.loose canvas {
   width: 35%;
 }
-.sheets.loose:has(canvas:nth-child(3)) canvas:not(:last-child) {
-  max-width: 22%;
+.sheets.loose {
+  gap: 2%;
 }
-.sheets.loose:has(canvas:nth-child(3)) canvas:last-child {
-  max-width: 44%;
+.sheets.loose canvas {
+  max-width: 37%;
+}
+.sheets.loose canvas:nth-child(2) {
+  max-width: 17.76%;
+}
+.sheets.loose:has(canvas:nth-child(4)) canvas {
+  max-width: 20%;
+}
+.sheets.loose:has(canvas:nth-child(4)) canvas:nth-child(2) {
+  max-width: 9.6%;
+}
+.sheets.loose:has(canvas:nth-child(4)) canvas:last-child {
+  max-width: 42%;
 }
 .cakeTools {
   position: absolute;
@@ -284,8 +296,14 @@
     top: 9px;
     left: 54%;
   }
+  .bagTools {
+    gap: 3px;
+  }
   .cakeTools button {
     font-size: 11px;
     padding: 9px 8px;
+  }
+  .bagTools button {
+    padding-inline: clamp(4px, 1.65vw, 8px);
   }
 }

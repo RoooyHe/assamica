@@ -15,7 +15,8 @@ import {
 import type { Config } from '../lib/catalog'
 import { printLot, forms, type Lot } from '../lib/catalog'
 import type { Pose, studio, View } from '../lib/scene'
-import { artwork } from '../lib/artwork'
+import { artwork, gussetArtwork } from '../lib/artwork'
+import { bagAngle } from '../lib/placement'
 
 const home: Pose = { yaw: 0, pitch: 0, zoom: 1 }
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -105,7 +106,8 @@ export default function Preview({
           const sheets = [
             artwork(config.form, config.inner, config.secondArt ? lot : printLot(lot, config), config.form),
           ]
-          if (config.form === 'loose') sheets.push(artwork('loose', config.inner, lot, 'loose', true))
+          if (config.form === 'loose')
+            sheets.push(gussetArtwork(config.inner), artwork('loose', config.inner, lot, 'loose', true))
           if (config.secondArt) sheets.push(artwork('cake', config.secondArt, second ?? lot, 'cake'))
           if (config.gift)
             sheets.push(
@@ -253,9 +255,14 @@ export default function Preview({
         </div>
       )}
       {actual === 'inner' && config.form === 'loose' && (
-        <div className="cakeTools">
-          <button onClick={() => move({ ...pose.current, yaw: -0.08, pitch: -0.16 })}>正面</button>
-          <button onClick={() => move({ ...pose.current, yaw: Math.PI - 0.08, pitch: -0.16 })}>背面</button>
+        <div className="cakeTools bagTools">
+          <button onClick={() => move({ ...pose.current, yaw: -bagAngle, pitch: -0.16 })}>正面</button>
+          <button onClick={() => move({ ...pose.current, yaw: Math.PI / 2 - bagAngle, pitch: -0.22 })}>
+            侧面
+          </button>
+          <button onClick={() => move({ ...pose.current, yaw: Math.PI - bagAngle, pitch: -0.16 })}>
+            背面
+          </button>
           <button aria-pressed={sleeve} title="仅供预览，不计入报价" onClick={() => setSleeve(!sleeve)}>
             透明外盒
           </button>

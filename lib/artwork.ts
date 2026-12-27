@@ -1,6 +1,6 @@
 import { palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
 
-import { placement, size, type Surface, titleSize } from './placement.ts'
+import { placement, gussetSize, size, type Surface, titleSize } from './placement.ts'
 export { size, type Surface } from './placement.ts'
 const families = ['"Ma Shan Zheng",KaiTi,serif', '"Songti SC",SimSun,serif', '"Microsoft YaHei",sans-serif']
 type Pen = CanvasRenderingContext2D
@@ -182,6 +182,34 @@ export function printTitle(c: Pen, a: Art, surface: Surface, mask = false) {
   else text.forEach((v, i) => c.fillText(v, x, y + (i - (text.length - 1) / 2) * fs * 0.99))
   c.restore()
 }
+// The two narrow panels share a single vertical setting, even if the
+// main face uses a horizontal title. Stay in the wide area above the fold.
+export function drawGusset(c: Pen, art: Art) {
+  const { w, h } = gussetSize
+  const { base, ink } = palettes[art.color]
+  const glyphs = Array.from(art.title.trim() || '茶')
+  const step = Math.min(186, 928 / glyphs.length)
+  c.save()
+  c.fillStyle = base
+  c.fillRect(0, 0, w, h)
+  sealBands(c, w, h, false)
+  fibers(c, w, h, 9)
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = ink
+  c.font = step * 0.96 + 'px ' + families[art.font]
+  glyphs.forEach((char, i) => c.fillText(char, w / 2, h * 0.7 + (i - (glyphs.length - 1) / 2) * step))
+  c.restore()
+}
+
+export function gussetArtwork(art: Art) {
+  const canvas = document.createElement('canvas')
+  canvas.width = gussetSize.w
+  canvas.height = gussetSize.h
+  drawGusset(canvas.getContext('2d', { willReadFrequently: true })!, art)
+  return canvas
+}
+
 export function artwork(surface: Surface, a: Art, lot: Lot, form: Form, back = false) {
   const { w, h } = size(surface)
   const canvas = document.createElement('canvas')

@@ -1076,7 +1076,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
               <pre>{letter(config, contact, book)}</pre>
               <p className="muted">
                 附{pack.pack}
-                {form === 'loose' ? '正反面' : ''}
+                {form === 'loose' ? '正面、侧面及背面' : ''}
                 {gift ? '及盒面' : ''}效果校样。
                 {live ? '确认后将向厂家提交采购需求与联系方式。' : '演示模式，仅保存采购单及邮件草稿。'}
               </p>

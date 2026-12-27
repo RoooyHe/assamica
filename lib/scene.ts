@@ -3,8 +3,9 @@ import { teaMaterial } from './tea'
 import { pouch, bagHeight } from './pouch'
 import { caseBox } from './giftBox'
 import { printed, softboxes } from './finishes'
-import { artwork, type Surface } from './artwork'
+import { artwork, gussetArtwork, type Surface } from './artwork'
 import { printLot, palettes, type Lot, type Art, type Config } from './catalog'
+import { bagAngle } from './placement'
 
 export type View = 'all' | 'inner' | 'box' | 'flat' | 'open'
 export type Pose = { yaw: number; zoom: number; pitch: number }
@@ -168,7 +169,7 @@ export function studio(el: HTMLCanvasElement) {
         if (inner) {
           inner.quaternion.copy(box.quaternion).multiply(casing.quaternion)
           inner.position
-            .set(0, inner.userData.bag ? 2.57 - bagHeight / 2 : 0.35, inner.userData.bag ? 0.12 : 0.097)
+            .set(0, inner.userData.bag ? 2.57 - bagHeight / 2 : 0.35, inner.userData.bag ? 0.07 : 0.097)
             .applyQuaternion(casing.quaternion)
             .add(casing.position)
             .applyQuaternion(box.quaternion)
@@ -281,7 +282,7 @@ export function studio(el: HTMLCanvasElement) {
           return isBox
             ? caseBox(front, back, base, c.form, info, pair)
             : bag
-              ? pouch(front, back)
+              ? pouch(front, back, paint(gussetArtwork(art)))
               : disk(front, back, palettes[art.color].base)
         }
         const item = wrap(a, label)
@@ -303,7 +304,9 @@ export function studio(el: HTMLCanvasElement) {
         const ao = shade(isBox ? (pair ? 14 : 9) : bag ? 3.6 : 5.6, isBox ? 4.4 : 2.4, 0.5)
         ao.position.x = 0.41
         ao.position.z = -0.15
-        mesh.add(ao, shade(isBox ? 7.9 : bag ? 2.95 : 2.72, isBox ? 2.8 : 1.45, 0.76))
+        const shadow = shade(isBox ? 7.9 : bag ? 2.95 : 2.72, isBox ? 2.8 : 1.45, 0.76)
+        if (bag) shadow.position.z = -0.31
+        mesh.add(ao, shadow)
         if (!isBox && !bag) mesh.add(shade(1.65, 0.86, 0.93))
         if (pair && !isBox) {
           const contact = shade(3.2, 1.35, 0.88)
@@ -337,10 +340,10 @@ export function studio(el: HTMLCanvasElement) {
           0,
           isBox ? -0.92 : 1.62,
         )
-        group.rotation.y = isBox ? (pair ? -0.22 : -0.36) : 0.32
+        group.rotation.y = isBox ? (pair ? -0.22 : -0.36) : bag ? 0.49 : 0.32
       } else {
         group.position.set(0, 0, 0)
-        group.rotation.y = isBox ? -0.21 : 0.08
+        group.rotation.y = isBox ? -0.21 : bag ? bagAngle : 0.08
       }
     }
     mount('box', pair ? 'pair' : 'box', c.gift)

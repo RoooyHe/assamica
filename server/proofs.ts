@@ -2,7 +2,8 @@ import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import nodemailer from 'nodemailer'
-import { drawArt, size, type Surface } from '../lib/artwork.ts'
+import { gussetSize } from '../lib/placement.ts'
+import { drawGusset, drawArt, size, type Surface } from '../lib/artwork.ts'
 import { printLot, type Config, type Art, type Lot } from '../lib/catalog.ts'
 
 const face = 'Ma Shan Zheng'
@@ -39,11 +40,14 @@ export function renderProofs(config: Config, lot: Lot, second?: Lot) {
     }
     if (kind === 'loose') {
       // Keep one attachment per item, with the same face order as the flat preview.
-      const proof = createCanvas(w * 2, h)
+      const side = createCanvas(gussetSize.w, h)
+      drawGusset(side.getContext('2d') as unknown as CanvasRenderingContext2D, art)
+      const proof = createCanvas(w * 2 + side.width, h)
       const both = proof.getContext('2d')
       both.drawImage(canvas, 0, 0)
       drawArt(ctx as unknown as CanvasRenderingContext2D, kind, art, printedLot, config.form, true)
-      both.drawImage(canvas, w, 0)
+      both.drawImage(side, w, 0)
+      both.drawImage(canvas, w + side.width, 0)
       return proof.toBuffer('image/jpeg', 90)
     }
     return canvas.toBuffer('image/jpeg', 90)
