@@ -150,6 +150,7 @@ function Choices({
   )
 }
 function Editor({
+  book,
   art,
   change,
   fee,
@@ -157,6 +158,7 @@ function Editor({
   form,
   lot,
 }: {
+  book: Catalog
   surface: Surface
   form: Form
   lot: Lot
@@ -166,7 +168,24 @@ function Editor({
 }) {
   return (
     <>
-      <Templates art={art} surface={surface} lot={lot} form={form} change={change} />
+      <Templates
+        presets={book.templates}
+        art={art}
+        surface={surface}
+        lot={lot}
+        form={form}
+        change={change}
+      />
+      {(surface === 'box' || surface === 'pair') && (
+        <div className="field">
+          礼盒面纸
+          <Choices
+            items={['哑光纸', '布纹纸 +' + money(book.fees.linen), '珠光纸 +' + money(book.fees.pearl)]}
+            selected={art.material ?? 0}
+            onPick={(material) => change({ material })}
+          />
+        </div>
+      )}
       <ArtEditor art={art} change={change} surface={surface} lot={lot} form={form} />
       <div className="field">
         包装配色
@@ -182,9 +201,11 @@ function Editor({
       <div className="two">
         <Select
           label="图案"
-          values={patterns}
-          value={patterns[art.pattern]}
-          onChange={(v) => change({ pattern: patterns.indexOf(v) })}
+          values={art.background ? ['自定义背景', ...patterns] : patterns}
+          value={art.background ? '自定义背景' : patterns[art.pattern]}
+          onChange={(v) => {
+            if (v !== '自定义背景') change({ pattern: patterns.indexOf(v), background: undefined })
+          }}
         />
         <Select
           label="标题字体"
@@ -644,6 +665,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             )}
             {step === 1 && (
               <Editor
+                book={book}
                 fee={fees.foil}
                 art={inner}
                 form={form}
@@ -734,6 +756,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                 )}
                 {config.secondArt && editingSecond ? (
                   <Editor
+                    book={book}
                     key="second"
                     fee={fees.foil}
                     art={config.secondArt}
@@ -758,6 +781,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                       复制单品文案到盒盖
                     </button>
                     <Editor
+                      book={book}
                       fee={fees.foil}
                       art={gift}
                       form={form}
@@ -905,7 +929,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         {modal === 'plans' && (
           <>
             <p className="muted">
-              保存仅存本机。生成链接会将当前设计和 Logo 保存到服务器，持链接者 7
+              保存仅存本机。生成链接会将当前设计、背景和 Logo 保存到服务器，持链接者 7
               天内可查看，不含采购人信息。
             </p>
             <button

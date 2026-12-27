@@ -214,3 +214,36 @@
     font-size: 17px;
   }
 }
+.approval {
+  border: 1px solid #d5e0d6;
+  background: #f8faf6;
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.approval summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+.approval[open] > * {
+  display: block;
+  margin-bottom: 12px;
+}
+.approval[open] .btns {
+  display: flex;
+  justify-content: space-between;
+}
+.approval .timeline {
+  max-height: 200px;
+  overflow: auto;
+}
+.factory .approval input {
+  width: 100%;
+}
+@media (max-width: 750px) {
+  .factory .approval {
+    padding: 10px;
+  }
+}

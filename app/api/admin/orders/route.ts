@@ -1,6 +1,8 @@
 import { handleAccess } from '../../../../server/admin'
 import { openStore } from '../../../../server/orders'
-import { detail, record, summaries } from '../../../../server/followup'
+import { after } from 'next/server'
+import { deliver } from '../../../../server/deliver'
+import { review, detail, record, summaries } from '../../../../server/followup'
 import { draftMail } from '../../../../server/proofs'
 const send = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -42,7 +44,12 @@ export async function PATCH(req: Request) {
   const input = await req.json().catch(() => null)
   const db = openStore()
   try {
-    const { code, ...result } = record(db, input)
+    const isReview = new URL(req.url).searchParams.get('review') === '1'
+    const { code, ...result } = isReview ? review(db, input) : record(db, input)
+    if (isReview && code === 200 && result.order?.reviews[0]?.status === 'pending') {
+      const id = result.order.id
+      after(() => deliver(id))
+    }
     return send(result, code)
   } finally {
     db.close()

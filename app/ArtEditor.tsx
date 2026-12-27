@@ -57,7 +57,17 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     bg.width = w
     bg.height = h
     drawBackground(bg.getContext('2d', { willReadFrequently: true })!, surface, draft)
-  }, [open, w, h, surface, draft.color, draft.pattern, draft.layout?.horizontal])
+  }, [
+    open,
+    w,
+    h,
+    surface,
+    draft.color,
+    draft.pattern,
+    draft.material,
+    draft.background,
+    draft.layout?.horizontal,
+  ])
   useEffect(() => {
     if (!open || !canvas.current || !background.current) return
     const ctx = canvas.current.getContext('2d')!
@@ -74,7 +84,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     }
     edit({ ...draft, layout: { ...draft.layout, [layer]: pos } })
   }
-  async function upload(input: HTMLInputElement) {
+  async function upload(input: HTMLInputElement, isBackground = false) {
     const image = input.files?.[0]
     if (!image) return
     input.value = ''
@@ -82,6 +92,10 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     fail('')
     try {
       const logo = await logoFile(image)
+      if (isBackground) {
+        edit((old) => ({ ...old, background: logo }))
+        return
+      }
       edit((old) => ({ ...old, logo }))
       pick('logo')
     } catch (e) {
@@ -95,6 +109,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     show(false)
     background.current = null
   }
+  const bgFile = useRef<HTMLInputElement>(null)
   const horizontal = !!draft.layout?.horizontal
   return (
     <>
@@ -109,12 +124,12 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
         }}
       >
         <ScanLine />
-        <span>Logo 与自由排版</span>
+        <span>Logo、背景与排版</span>
         {art.logo ? <span>已上传</span> : <Upload />}
       </button>
       <dialog
         className="artDialog"
-        aria-label="Logo 与自由排版"
+        aria-label="Logo、背景与排版"
         ref={dialog}
         onCancel={(e) => {
           e.preventDefault()
@@ -220,6 +235,28 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                 )}
               </div>
               <p className="muted">PNG、JPEG 或 WebP，最大 4 MB。上传后替换正面品牌字样，推荐透明背景。</p>
+              <div className="uploadRow">
+                <input
+                  type="file"
+                  hidden
+                  ref={bgFile}
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label="选择背景图"
+                  onChange={(e) => upload(e.currentTarget, true)}
+                />
+                <button disabled={busy} className="artLaunch" onClick={() => bgFile.current?.click()}>
+                  <Upload />
+                  {draft.background ? '更换背景图' : '上传背景图'}
+                </button>
+                {draft.background && (
+                  <button disabled={busy} onClick={() => edit({ ...draft, background: undefined })}>
+                    恢复图案
+                  </button>
+                )}
+              </div>
+              <p className="muted">
+                背景居中裁切，替换正面图案。长边最多 320 像素，仅供校样。选模板会恢复内置图案。
+              </p>
               {error && <p role="alert">{error}</p>}
               <div className="choices" style={{ gridTemplateColumns: 'repeat(' + layers.length + ',1fr)' }}>
                 {layers.map((l) => (
@@ -288,7 +325,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                   className="primary"
                   disabled={busy}
                   onClick={() => {
-                    change({ logo: draft.logo, layout: draft.layout })
+                    change({ logo: draft.logo, background: draft.background, layout: draft.layout })
                     close()
                   }}
                 >

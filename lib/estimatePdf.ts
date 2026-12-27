@@ -107,8 +107,8 @@ export async function downloadEstimate(c: Config, book: Catalog) {
     text(s, [56, 320, 409, 538][i], 464, 10, 'white', 165, i > 0),
   )
   lines.forEach((row, i) => {
-    const top = 474 + i * 30
-    if (i % 2 === 1) rect(44, top, 507, 30, '#f6f7f4')
+    const top = 474 + i * 27
+    if (i % 2 === 1) rect(44, top, 507, 27, '#f6f7f4')
     ;[row.name, money(row.unit), String(row.count), money(row.unit * row.count)].forEach((s, j) =>
       text(s, [56, 320, 409, 538][j], top + 20, 10, ink, [161, 91, 70, 116][j], j > 0),
     )

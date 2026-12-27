@@ -2,19 +2,15 @@ import { useEffect, useRef } from 'react'
 import type { Art, Form, Lot } from '../lib/catalog'
 import { artwork, type Surface } from '../lib/artwork'
 
-const presets = [
-  { name: '山岚', color: 0, pattern: 0, font: 0 },
-  { name: '青篁', color: 1, pattern: 3, font: 1 },
-  { name: '朱霞', color: 2, pattern: 1, font: 0 },
-  { name: '夜澜', color: 3, pattern: 2, font: 2 },
-]
 export default function Templates({
+  presets,
   surface,
   lot,
   form,
   change,
   art,
 }: {
+  presets: import('../lib/catalog').Preset[]
   art: Art
   surface: Surface
   lot: Lot
@@ -41,7 +37,7 @@ export default function Templates({
       stopped = true
       clearTimeout(timer)
     }
-  }, [surface, form, lot.id, lot.mixed])
+  }, [surface, form, lot.id, lot.mixed, presets])
   return (
     <div className="field">
       <span>
@@ -50,9 +46,11 @@ export default function Templates({
       <div className={'presets ' + surface} ref={row}>
         {presets.map(({ name, color, pattern, font }) => (
           <button
-            aria-pressed={art.pattern === pattern && art.font === font && art.color === color}
+            aria-pressed={
+              !art.background && art.pattern === pattern && art.font === font && art.color === color
+            }
             key={name}
-            onClick={() => change({ color, pattern, font })}
+            onClick={() => change({ color, pattern, font, background: undefined })}
           >
             <canvas aria-hidden />
             {name}

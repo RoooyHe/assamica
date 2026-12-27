@@ -199,10 +199,26 @@ export function drawArt(
   back = false,
   logoCanvas?: HTMLCanvasElement,
 ) {
-  drawBackground(c, surface, a, back)
+  drawBackground(c, surface, a, back, logoCanvas)
   drawLayers(c, surface, a, lot, form, back, logoCanvas)
 }
-export function drawBackground(c: Pen, surface: Surface, a: Art, back = false) {
+function raster(mark: HTMLCanvasElement, data: NonNullable<Art['logo']>) {
+  mark.width = data.w
+  mark.height = data.h
+  const ctx = mark.getContext('2d')!,
+    img = ctx.createImageData(data.w, data.h),
+    rgba = atob(data.pixels)
+  for (let i = 0; i < rgba.length; i++) img.data[i] = rgba.charCodeAt(i)
+  ctx.putImageData(img, 0, 0)
+  return mark
+}
+export function drawBackground(
+  c: Pen,
+  surface: Surface,
+  a: Art,
+  back = false,
+  scratch?: HTMLCanvasElement,
+) {
   c.save()
   const { w, h } = size(surface),
     cake = surface === 'cake',
@@ -212,7 +228,21 @@ export function drawBackground(c: Pen, surface: Surface, a: Art, back = false) {
   const rand = random(930)
   c.fillStyle = base
   c.fillRect(0, 0, w, h)
-  if (!back) {
+  if (!back && a.background) {
+    const img = raster(scratch ?? document.createElement('canvas'), a.background)
+    const scale = Math.max(w / img.width, h / img.height)
+    c.save()
+    c.globalAlpha = 0.78
+    c.imageSmoothingQuality = 'high'
+    c.drawImage(
+      img,
+      (w - img.width * scale) / 2,
+      (h - img.height * scale) / 2,
+      img.width * scale,
+      img.height * scale,
+    )
+    c.restore()
+  } else if (!back) {
     c.save()
     c.scale(w / 1200, 1)
     if (a.pattern >= 2) motif(c, h, dark, foil, a.pattern)
@@ -238,6 +268,26 @@ export function drawBackground(c: Pen, surface: Surface, a: Art, back = false) {
         c.stroke()
       }
     c.restore()
+  }
+  if (box && a.material === 1) {
+    c.save()
+    c.lineWidth = 2
+    for (let x = 0; x < w; x += 6) {
+      c.strokeStyle = x % 12 ? '#ffffff21' : '#210c0022'
+      line(c, x, 0, x, h)
+    }
+    for (let y = 0; y < h; y += 6) {
+      c.strokeStyle = y % 12 ? '#ffffff21' : '#210c0022'
+      line(c, 0, y, w, y)
+    }
+    c.restore()
+  } else if (box && a.material === 2) {
+    const g = c.createLinearGradient(0, 0, w, h)
+    ;['#a4e3ff29', '#fff6d543', '#fcffff09', '#f4c7ff36', '#b9fcff12'].forEach((v, i) =>
+      g.addColorStop(i / 4, v),
+    )
+    c.fillStyle = g
+    c.fillRect(0, 0, w, h)
   }
   if (box) {
     c.strokeStyle = foil
@@ -332,13 +382,7 @@ export function drawLayers(
   if (!back) {
     if (a.logo) {
       const mark = logoCanvas ?? document.createElement('canvas')
-      mark.width = a.logo.w
-      mark.height = a.logo.h
-      const ctx = mark.getContext('2d')!
-      const img = ctx.createImageData(mark.width, mark.height)
-      const rgba = atob(a.logo.pixels)
-      for (let i = 0; i < rgba.length; i++) img.data[i] = rgba.charCodeAt(i)
-      ctx.putImageData(img, 0, 0)
+      raster(mark, a.logo)
       const { x, y, width, height } = placement(surface, a, 'logo')
       c.drawImage(mark, x - width / 2, y - height / 2, width, height)
     } else label('ASSAMICA', h * (cake ? 0.147 : 0.127), 33, ink, 10)

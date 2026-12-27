@@ -41,8 +41,10 @@ export function printed(map: T.Texture, kind: Surface, design: Art, env: T.Textu
     for (let x = 0; x < w; x++) {
       const k = (y * w + x) * 4
       const grain = (random() + random() - 1) * (cake ? 78 : 33)
-      data.data[k] = 126 + grain
-      data.data[k + 1] = (cake ? 224 : 198) + grain * 0.4
+      data.data[k] =
+        126 + grain + (design.material === 1 ? 40 * (Math.sin(x * 1.047) + Math.cos(y * 1.047)) : 0)
+      data.data[k + 1] =
+        (cake ? 224 : design.material === 2 ? 88 : design.material === 1 ? 231 : 198) + grain * 0.4
       data.data[k + 2] = 0
       data.data[k + 3] = 255
     }
@@ -86,7 +88,7 @@ export function printed(map: T.Texture, kind: Surface, design: Art, env: T.Textu
   const material = new T.MeshStandardMaterial({
     map,
     bumpMap: channels,
-    bumpScale: cake ? 0.029 : 0.011,
+    bumpScale: cake ? 0.029 : design.material === 1 ? 0.036 : 0.011,
     roughnessMap: channels,
     roughness: 1,
     metalnessMap: channels,

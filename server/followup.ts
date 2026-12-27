@@ -1,9 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { states, type Summary, type Detail, type OrderPage, type Log } from '../lib/followup.ts'
+import { mailEnabled } from './orders.ts'
+import {
+  decisions,
+  type Review,
+  states,
+  type Summary,
+  type Detail,
+  type OrderPage,
+  type Log,
+} from '../lib/followup.ts'
 
 const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待跟进') AS state,
   coalesce(f.revision,0) AS revision,
+  (SELECT decision FROM reviews WHERE id=o.id ORDER BY seq DESC LIMIT 1) AS approval,
   json_extract(o.snapshot,'$.request.contact.name') AS name,
   json_extract(o.snapshot,'$.estimate.lot.origin') AS origin,
   json_extract(o.snapshot,'$.estimate.lot.id') AS lot,
@@ -40,7 +50,67 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
   const history = db
     .prepare('SELECT revision,state,memo,updated FROM followup WHERE id=? ORDER BY revision DESC')
     .all(id) as unknown as Log[]
-  return { ...entry, history, body: String(row.body), images, edition: String(row.edition) }
+  const reviews = db
+    .prepare('SELECT seq,sample,decision,reason,created,status FROM reviews WHERE id=? ORDER BY seq DESC')
+    .all(id) as unknown as Review[]
+  return { ...entry, reviews, history, body: String(row.body), images, edition: String(row.edition) }
+}
+const reviewInput = z
+  .object({
+    id: z.string().max(60),
+    seq: z.number().int().min(0),
+    sample: z
+      .string()
+      .trim()
+      .min(1)
+      .max(48)
+      .regex(/^[\p{L}\p{N} ._/-]+$/u),
+    decision: z.enum(decisions),
+    reason: z.string().trim().max(400),
+  })
+  .strict()
+export function review(db: DatabaseSync, input: unknown) {
+  const parsed = reviewInput.safeParse(input)
+  if (!parsed.success) return { code: 422, error: '请检查样品编号、审批状态和说明。' }
+  const { id, seq, sample, decision, reason } = parsed.data
+  if (decision === '需修改' && !reason) return { code: 422, error: '请填写退回原因。' }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const current = detail(db, id),
+      prev = current?.reviews[0]
+    const submit = decision === '待审批'
+    if (
+      !current ||
+      current.state === '已关闭' ||
+      (prev?.seq ?? 0) !== seq ||
+      (submit
+        ? (prev && prev.decision !== '需修改') || current.reviews.some((r) => r.sample === sample)
+        : prev?.decision !== '待审批' || prev.sample !== sample)
+    ) {
+      db.exec('ROLLBACK')
+      return { code: 409, error: '请核对订单和审批进度，重新送审请使用新编号。' }
+    }
+    const now = Date.now(),
+      notify = mailEnabled() && current.status !== 'preview'
+    db.prepare(
+      'INSERT INTO reviews(id,seq,sample,decision,reason,created,recipient,status,updated) VALUES(?,?,?,?,?,?,?,?,?)',
+    ).run(
+      id,
+      seq + 1,
+      sample,
+      decision,
+      reason,
+      now,
+      notify ? process.env.FACTORY_EMAIL! : null,
+      notify ? 'pending' : 'preview',
+      now,
+    )
+    db.exec('COMMIT')
+    return { code: 200, order: detail(db, id) }
+  } catch (e) {
+    if (db.isTransaction) db.exec('ROLLBACK')
+    throw e
+  }
 }
 const update = z
   .object({

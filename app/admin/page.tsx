@@ -1,4 +1,5 @@
 'use client'
+import Styles from './Styles'
 import Orders from './Orders'
 import { ClipboardList } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
@@ -32,6 +33,8 @@ const feeNames = {
   loose: '独立袋印刷',
   gift: '单件礼盒含内托',
   doubleGift: '双饼礼盒含内托',
+  linen: '布纹纸升级',
+  pearl: '珠光纸升级',
   setup: '制版费',
   foil: '标题烫金',
   threshold: '折扣起点',
@@ -307,6 +310,7 @@ export default function Admin() {
   const changes = lots.filter(
     (l) => JSON.stringify(l) !== JSON.stringify(base.lots.find((prev) => prev.id === l.id)),
   )
+  const styleChanged = JSON.stringify(base.templates) !== JSON.stringify(book.templates)
   const costs = keys.filter((k) => fees[k] !== base.fees[k])
   function stage(next: Catalog) {
     if (!catalogSchema.safeParse(next).success) {
@@ -352,12 +356,12 @@ export default function Admin() {
           <div className="btns" hidden={tab === 2}>
             {dirty && <button onClick={() => open('reset')}>放弃草稿</button>}
             <button className="primary" disabled={!dirty} onClick={() => open('publish')}>
-              发布更改{dirty ? '（' + (changes.length + costs.length) + '）' : ''}
+              发布更改{dirty ? '（' + (changes.length + costs.length + Number(styleChanged)) + '）' : ''}
             </button>
           </div>
         </div>
         <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单'].map((label, i) => (
+          {['商品批次', '费用规则', '采购订单', '包装模板'].map((label, i) => (
             <button
               key={label}
               aria-pressed={tab === i}
@@ -373,6 +377,7 @@ export default function Admin() {
           ))}
         </div>
         {!edit && notices}
+        {tab === 3 && <Styles key={base.edition} book={book} stage={stage} />}
         {tab === 2 && <Orders token={key.current} />}
         <div hidden={tab !== 0}>
           <div className="toolbar">
@@ -487,6 +492,7 @@ export default function Admin() {
                   {l.enabled ? '在售' : '下架'}
                 </p>
               ))}
+              {styleChanged && <p>包装模板 · {book.templates.map((t) => t.name).join('、')}</p>}
               {costs.map((k) => (
                 <p key={k}>
                   {feeNames[k]}　

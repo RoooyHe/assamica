@@ -12,6 +12,9 @@ export function current(db: DatabaseSync): Catalog {
   const book: Catalog = JSON.parse(String(row.snapshot))
   // Preserve existing price books created before the twin box was introduced.
   book.fees.doubleGift ??= defaultCatalog.fees.doubleGift
+  book.fees.linen ??= defaultCatalog.fees.linen
+  book.fees.pearl ??= defaultCatalog.fees.pearl
+  book.templates ??= defaultCatalog.templates
   return book
 }
 export function publish(db: DatabaseSync, input: unknown) {

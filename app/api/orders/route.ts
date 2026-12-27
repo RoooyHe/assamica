@@ -1,3 +1,5 @@
+import { after } from 'next/server'
+import { deliver } from '../../../server/deliver'
 import { openStore, place } from '../../../server/orders'
 import { draftMail } from '../../../server/proofs'
 
@@ -8,8 +10,8 @@ export async function POST(req: Request) {
     req.headers.get('sec-fetch-site') === 'cross-site'
   )
     return Response.json({ error: '请在本站提交。' }, { status: 403 })
-  const limit = 1700000
-  const tooLarge = () => Response.json({ error: '图稿过大，请缩小 Logo 后重试。' }, { status: 413 })
+  const limit = 3350000
+  const tooLarge = () => Response.json({ error: '图稿过大，请缩小图片 后重试。' }, { status: 413 })
   if (Number(req.headers.get('content-length')) > limit) return tooLarge()
   const reader = req.body?.getReader()
   let input: unknown = null
@@ -35,6 +37,7 @@ export async function POST(req: Request) {
   const db = openStore()
   try {
     const { code, ...body } = place(db, input)
+    if (code === 201 && 'status' in body && body.status === 'pending') after(() => deliver(String(body.id)))
     const draft =
       'status' in body && body.status === 'preview' ? await draftMail(db, String(body.id)) : undefined
     return Response.json({ ...body, draft }, { status: code, headers: { 'Cache-Control': 'no-store' } })

@@ -20,7 +20,7 @@ export function renderProofs(config: Config, lot: Lot, second?: Lot) {
     const { w, h } = size(kind)
     const canvas = createCanvas(w, h)
     const ctx = canvas.getContext('2d')
-    const mark = art.logo ? createCanvas(art.logo.w, art.logo.h) : undefined
+    const mark = art.logo || art.background ? createCanvas(1, 1) : undefined
     drawArt(
       ctx as unknown as CanvasRenderingContext2D,
       kind,

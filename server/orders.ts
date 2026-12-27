@@ -20,6 +20,9 @@ export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cw
       id TEXT PRIMARY KEY REFERENCES orders(id), recipient TEXT, body TEXT NOT NULL,
       status TEXT NOT NULL, attempts INTEGER DEFAULT 0, updated INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS reviews(
+id TEXT NOT NULL REFERENCES orders(id),seq INTEGER NOT NULL,sample TEXT NOT NULL,decision TEXT NOT NULL,reason TEXT NOT NULL,created INTEGER NOT NULL,
+recipient TEXT,status TEXT NOT NULL,attempts INTEGER DEFAULT 0,updated INTEGER NOT NULL,PRIMARY KEY(id,seq));
     CREATE TABLE IF NOT EXISTS followup (
       id TEXT NOT NULL REFERENCES orders(id), revision INTEGER NOT NULL,
       state TEXT NOT NULL, memo TEXT NOT NULL, updated INTEGER NOT NULL,

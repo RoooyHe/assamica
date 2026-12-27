@@ -1,4 +1,5 @@
 'use client'
+import { Approval, type Decision } from './Approval'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Search, RotateCw, X, Download, Check, ChevronRight } from 'lucide-react'
 import { type OrderPage, type State, type Detail, states, mailLabels } from '../../lib/followup'
@@ -84,6 +85,19 @@ export default function Orders({ token }: { token: string }) {
       view(row)
       setState(row.state)
       write('')
+    })
+  }
+  function decide(item: Decision) {
+    if (!order) return
+    run(async () => {
+      const response = await request('?review=1', {
+        method: 'PATCH',
+        body: JSON.stringify({ id: order.id, seq: order.reviews[0]?.seq ?? 0, ...item }),
+      })
+      const result = await response.json()
+      view(result.order)
+      reload((v) => v + 1)
+      note('审批记录已保存。')
     })
   }
   function save() {
@@ -179,7 +193,7 @@ export default function Orders({ token }: { token: string }) {
             <span>
               {row.origin} · {row.year} {row.process}
               <small>
-                {row.form} · {row.pack} · {row.quantity} 套
+                {row.form} · {row.pack} · {row.quantity} 套{row.approval && ' · 打样' + row.approval}
               </small>
             </span>
             <b>{money(row.total)}</b>
@@ -258,6 +272,9 @@ export default function Orders({ token }: { token: string }) {
                 </button>
               </div>
               <div className="activity">
+                <Approval order={order} key={order.reviews.length} busy={busy} save={decide} />
+                {error && <p role="alert">{error}</p>}
+                {notice && <p role="status">{notice}</p>}
                 <h3>订单跟进</h3>
                 <div className="statusPicker">
                   {states.map((state) => (
@@ -291,8 +308,7 @@ export default function Orders({ token }: { token: string }) {
                   保存跟进
                 </button>
                 <p className="sub">仅供厂家查看，保存不会发送邮件。</p>
-                {error && <p role="alert">{error}</p>}
-                {notice && <p role="status">{notice}</p>}
+
                 <div className="timeline">
                   {order.history.map((log) => (
                     <div key={log.revision}>

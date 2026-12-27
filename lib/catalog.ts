@@ -94,12 +94,47 @@ export const lotSchema = z
     loose: fee.min(1),
   })
   .strict()
+export const materials = ['哑光纸', '布纹纸', '珠光纸']
+export const presetSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8)
+      .regex(/^[\p{L}\p{N} ·]+$/u),
+    color: z
+      .number()
+      .int()
+      .min(0)
+      .max(palettes.length - 1),
+    pattern: z
+      .number()
+      .int()
+      .min(0)
+      .max(patterns.length - 1),
+    font: z
+      .number()
+      .int()
+      .min(0)
+      .max(fonts.length - 1),
+  })
+  .strict()
+export type Preset = z.infer<typeof presetSchema>
+export const presets: Preset[] = [
+  { name: '山岚', color: 0, pattern: 0, font: 0 },
+  { name: '青篁', color: 1, pattern: 3, font: 1 },
+  { name: '朱霞', color: 2, pattern: 1, font: 0 },
+  { name: '夜澜', color: 3, pattern: 2, font: 2 },
+]
 const feesSchema = z
   .object({
     cake: fee,
     loose: fee,
     gift: fee,
     doubleGift: fee,
+    linen: fee,
+    pearl: fee,
     setup: fee,
     foil: fee,
     threshold: z.number().int().min(10).max(500),
@@ -107,7 +142,16 @@ const feesSchema = z
   })
   .strict()
 export const catalogSchema = z
-  .object({ edition: z.string().max(50), lots: z.array(lotSchema).max(500), fees: feesSchema })
+  .object({
+    edition: z.string().max(50),
+    lots: z.array(lotSchema).max(500),
+    fees: feesSchema,
+    templates: z
+      .array(presetSchema)
+      .min(1)
+      .max(12)
+      .refine((rows) => new Set(rows.map((t) => t.name)).size === rows.length),
+  })
   .strict()
   .superRefine((book, ctx) => {
     const ids = new Set(),
@@ -120,15 +164,23 @@ export const catalogSchema = z
       if (row.enabled) seen.add(key)
     }
   })
-export type Catalog = { edition: string; lots: Lot[]; fees: z.infer<typeof feesSchema> }
+export type Catalog = {
+  templates: Preset[]
+  edition: string
+  lots: Lot[]
+  fees: z.infer<typeof feesSchema>
+}
 export const defaultCatalog: Catalog = {
   edition,
+  templates: presets,
   lots,
   fees: {
     cake: 300,
     loose: 400,
     gift: 1800,
     doubleGift: 3200,
+    linen: 600,
+    pearl: 900,
     setup: 8000,
     foil: 200,
     threshold: 100,
@@ -169,6 +221,8 @@ const art = z
   .object({
     foil: z.boolean().optional(),
     logo: logoSchema.optional(),
+    background: logoSchema.optional(),
+    material: choice(materials).optional(),
     layout: z
       .object({
         title: transform.optional(),
@@ -207,6 +261,7 @@ export const configSchema = z
     quantity: z.number().int().min(10).max(500),
   })
   .strict()
+  .refine((c) => c.inner.material === undefined && c.secondArt?.material === undefined)
   .refine((c) => (!c.second && !c.secondArt) || !!c.pair)
   .refine((c) => !c.pair || (c.form === 'cake' && !!c.gift))
 export type Config = z.infer<typeof configSchema>
@@ -273,7 +328,7 @@ export function active(d: Draft): Config {
     lot,
     quantity,
     inner: d[form].inner,
-    gift: d[form].boxed ? d[form].box : null,
+    gift: d[form].boxed ? { ...d[form].box, material: d[form].box.material ?? 0 } : null,
     ...(pair
       ? {
           pair: true,
@@ -319,6 +374,15 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
       : []),
     { name: pack.pack + '印刷', unit: pack.fee, count: units },
     ...(c.gift ? [{ name: pack.gift, unit: c.pair ? fees.doubleGift : fees.gift, count: n }] : []),
+    ...(c.gift?.material
+      ? [
+          {
+            name: materials[c.gift.material] + '升级',
+            unit: c.gift.material === 1 ? fees.linen : fees.pearl,
+            count: n,
+          },
+        ]
+      : []),
     ...(foilCount ? [{ name: '标题烫金', unit: fees.foil, count: foilCount }] : []),
     { name: '一次性制版', unit: fees.setup, count: c.secondArt ? 3 : c.gift ? 2 : 1 },
   ]
@@ -328,7 +392,8 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
 export function describe(a: Art) {
   return [
     palettes[a.color].name,
-    patterns[a.pattern],
+    a.material !== undefined ? materials[a.material] : '',
+    a.background ? '自定义背景' : patterns[a.pattern],
     fonts[a.font],
     a.foil ? '标题烫金' : '彩印',
     a.logo ? '企业 Logo' : '',
