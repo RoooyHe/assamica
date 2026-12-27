@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { teaMaterial } from './tea'
-import { pouch, bagHeight } from './pouch'
+import { pouch, bagHeight, pouchLayout, pouchGeometry, bagWidth } from './pouch'
 import { caseBox } from './giftBox'
 import { printed, softboxes } from './finishes'
 import { artwork, gussetArtwork, type Surface } from './artwork'
-import { printLot, palettes, type Lot, type Art, type Config } from './catalog'
+import { maxPerBox, printLot, palettes, type Lot, type Art, type Config } from './catalog'
 import { bagAngle } from './placement'
 
 export type View = 'all' | 'inner' | 'box' | 'flat' | 'open'
@@ -18,6 +18,7 @@ const paint = (image: HTMLCanvasElement) => {
 function free(node: T.Object3D) {
   node.traverse((o) => {
     if (!(o instanceof T.Mesh)) return
+    if (o instanceof T.InstancedMesh) o.dispose()
     o.geometry.dispose()
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       m.map?.dispose()
@@ -168,8 +169,10 @@ export function studio(el: HTMLCanvasElement) {
         const inner = products.get('inner')?.mesh
         if (inner) {
           inner.quaternion.copy(box.quaternion).multiply(casing.quaternion)
+          if (inner.userData.batched) inner.position.set(0, 2.57, 0)
+          else if (inner.userData.bag) inner.position.set(0, 2.57 - bagHeight / 2, 0.07)
+          else inner.position.set(0, 0.35, 0.097)
           inner.position
-            .set(0, inner.userData.bag ? 2.57 - bagHeight / 2 : 0.35, inner.userData.bag ? 0.07 : 0.097)
             .applyQuaternion(casing.quaternion)
             .add(casing.position)
             .applyQuaternion(box.quaternion)
@@ -254,10 +257,11 @@ export function studio(el: HTMLCanvasElement) {
     function mount(id: string, kind: Surface, a: Art | null) {
       let product = products.get(id)
       const label = id === 'box' || !c.secondArt ? printLot(lot, c) : lot
+      // Changing the count only affects the tray and lid, not the bag print.
       const key = JSON.stringify([
         kind,
         a,
-        label,
+        id === 'inner' && label.sachet ? { ...label, sachet: label.sachet.grams } : label,
         c.form,
         revision,
         pair,
@@ -301,6 +305,13 @@ export function studio(el: HTMLCanvasElement) {
           twin.position.x = 2.32
           mesh.add(item, twin)
         } else mesh.add(item)
+        if (bag && c.sachet && item instanceof T.Mesh) {
+          mesh.userData.batched = true
+          const batch = new T.InstancedMesh(pouchGeometry(true), item.material, maxPerBox)
+          batch.name = 'sachets'
+          batch.castShadow = batch.receiveShadow = true
+          mesh.add(batch)
+        }
         const ao = shade(isBox ? (pair ? 14 : 9) : bag ? 3.6 : 5.6, isBox ? 4.4 : 2.4, 0.5)
         ao.position.x = 0.41
         ao.position.z = -0.15
@@ -346,6 +357,37 @@ export function studio(el: HTMLCanvasElement) {
       } else {
         group.position.set(0, 0, 0)
         group.rotation.y = isBox ? -0.21 : bag ? bagAngle : 0.08
+      }
+      if (bag && c.sachet) {
+        const single = group.children[0]
+        const batch = group.getObjectByName('sachets') as T.InstancedMesh
+        const { scale, depth, slots, z } = pouchLayout(c.sachet)
+        const inTray = next === 'box' || next === 'open'
+        const samples = Math.min(slots.length, scale < 0.6 ? 3 : 1)
+        single.visible = !inTray && next !== 'all'
+        single.scale.z = depth / scale
+        batch.visible = !single.visible
+        batch.count = inTray ? slots.length : samples
+        const transform = new T.Matrix4()
+        for (let i = 0; i < batch.count; i++) {
+          const { x, y } = slots[i]
+          transform.makeScale(scale, scale, depth)
+          if (inTray) {
+            transform.setPosition(x, y - (bagHeight * scale) / 2, z)
+          } else {
+            transform.setPosition((i - (samples - 1) / 2) * bagWidth * scale * 1.08, 0, 0)
+          }
+          batch.setMatrixAt(i, transform)
+        }
+        batch.instanceMatrix.needsUpdate = true
+        batch.computeBoundingSphere()
+        if (next === 'all') {
+          group.rotation.y = 0.27
+          group.position.x = -1.95
+          for (const shadow of group.children.slice(2)) shadow.scale.set(samples * scale, scale, 1)
+        } else {
+          for (const shadow of group.children.slice(2)) shadow.scale.set(1, 1, 1)
+        }
       }
     }
     mount('box', pair ? 'pair' : 'box', c.gift)

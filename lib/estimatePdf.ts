@@ -1,7 +1,7 @@
 import { PDFDocument, PageSizes } from 'pdf-lib'
 import { artwork } from './artwork'
 import { brandName } from './brand'
-import { quote, printLot, money, describe, type Config, type Catalog } from './catalog'
+import { quote, printLot, purchaseUnit, money, describe, type Config, type Catalog } from './catalog'
 
 // Rasterize the proof and Chinese text together, preserving the browser's font fallback.
 export async function downloadEstimate(c: Config, book: Catalog) {
@@ -45,7 +45,9 @@ export async function downloadEstimate(c: Config, book: Catalog) {
     (c.gift ? pack.gift : '无礼盒') +
       '     /     ' +
       c.quantity +
-      ' 套     /     ' +
+      ' ' +
+      purchaseUnit(c) +
+      '     /     ' +
       units +
       ' ' +
       pack.unit +

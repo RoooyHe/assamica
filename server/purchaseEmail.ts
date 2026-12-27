@@ -1,6 +1,8 @@
 import { brandName } from '../lib/brand.ts'
 import {
   printOptions,
+  boxContents,
+  purchaseUnit,
   money,
   type Art,
   type Config,
@@ -100,7 +102,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     [
       '规格',
       `${pack.name} · ${pack.grams} g / ${pack.unit} · 共 ${units} ${pack.unit} · 净重 ${units * pack.grams} g`,
-      c.pair ? '每盒 2 饼' + (second ? `，两款各 ${c.quantity} 饼` : '') : '',
+      boxContents(c) + (second ? `，两款各 ${c.quantity} 饼` : ''),
     ],
     packaging(
       (c.secondArt ? '第一饼' : '') + pack.pack,
@@ -111,7 +113,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     c.gift ? packaging(pack.gift, c.gift) : ['礼盒', '不配礼盒'],
   ]
   const summary = [
-    ['采购数量', c.quantity + ' 套'],
+    ['采购数量', c.quantity + ' ' + purchaseUnit(c)],
     ['期望交期', contact.date || '待商定'],
     ['预估合计', money(total)],
   ]

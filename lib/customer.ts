@@ -16,6 +16,7 @@ export type Progress = {
   created: number
   total: number
   quantity: number
+  purchaseUnit: string
   title: string
   pack: string
   state: string

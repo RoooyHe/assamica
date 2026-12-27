@@ -115,7 +115,10 @@ export default function Preview({
             artwork(config.form, config.inner, config.secondArt ? lot : printLot(lot, config), config.form),
           ]
           if (config.form === 'loose')
-            sheets.push(gussetArtwork(config.inner), artwork('loose', config.inner, lot, 'loose', true))
+            sheets.push(
+              gussetArtwork(config.inner),
+              artwork('loose', config.inner, printLot(lot, config), 'loose', true),
+            )
           if (config.secondArt) sheets.push(artwork('cake', config.secondArt, second ?? lot, 'cake'))
           if (config.gift)
             sheets.push(

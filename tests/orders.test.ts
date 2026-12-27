@@ -11,6 +11,8 @@ import { draftMail, message } from '../server/proofs.ts'
 
 test('采购邮件分列展示金额，原样保留客户文字和换行，隐藏空落款', () => {
   const config = active({ ...initial(), form: 'loose' })
+  // Existing orders and shared designs predate the sachet selector.
+  delete config.sachet
   config.gift = null
   config.inner.sign = ''
   const contact = {
@@ -45,6 +47,8 @@ test('20 套计价、无盒、跨档和两套独立文案', () => {
   d.cake.inner.title = '饼面'
   d.form = 'loose'
   assert.equal(active(d).inner.title, '云山藏韵')
+  assert.equal(quote(active(d)).total, 171000)
+  d.loose.sachet = undefined
   assert.equal(quote(active(d)).total, 138000)
   d.form = 'cake'
   assert.equal(active(d).inner.title, '饼面')

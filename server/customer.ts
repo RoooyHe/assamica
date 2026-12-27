@@ -23,6 +23,7 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     .prepare(
       `SELECT o.created,m.status,json_extract(o.snapshot,'$.estimate.total') as total,
  json_extract(o.snapshot,'$.request.config.quantity') as quantity,
+ json_extract(o.snapshot,'$.request.config.sachet.grams') as grams,
  json_extract(o.snapshot,'$.request.config.inner.title') as title,
  json_extract(o.snapshot,'$.estimate.pack.pack') as form,
  json_extract(o.snapshot,'$.estimate.pack.gift') as gift,
@@ -52,7 +53,9 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     total: Number(order.total),
     quantity: Number(order.quantity),
     title: String(order.title),
-    pack: String(order.boxed ? order.gift : order.form),
+    pack:
+      String(order.boxed ? order.gift : order.form) + (order.grams ? ' · ' + order.grams + ' g/包' : ''),
+    purchaseUnit: order.grams ? (order.boxed ? '盒' : '包') : '套',
     state,
     approval,
     demo: order.status === 'preview',

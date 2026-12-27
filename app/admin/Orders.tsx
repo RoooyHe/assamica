@@ -199,7 +199,10 @@ export default function Orders({ token }: { token: string }) {
             <span>
               {row.origin} · {row.year} {row.process}
               <small>
-                {row.form} · {row.pack} · {row.quantity} 套{row.approval && ' · 打样' + row.approval}
+                {row.form}
+                {row.grams && ' ' + row.grams + ' g/包'} · {row.pack} · {row.quantity}{' '}
+                {row.grams ? (row.pack === '无盒' ? '包' : '盒') : '套'}
+                {row.approval && ' · 打样' + row.approval}
                 {row.originalCount > 0 && ' · 原稿 ' + row.originalCount + ' 份'}
               </small>
             </span>

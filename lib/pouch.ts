@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { size, gussetSize } from './placement.ts'
+import type { Sachet } from './catalog.ts'
 
 const sheet = size('loose')
 export const bagHeight = 4.5
@@ -8,14 +9,40 @@ const footSeal = 9 / 160
 const flapReach = 0.36
 const baseDepth = (bagHeight * gussetSize.w) / sheet.h
 export const sleeveDepth = baseDepth + 0.23
+// Fit whole sachets into the square insert. Keep a channel between cutouts
+// and center each row independently when the count doesn't divide evenly.
+export function pouchLayout({ grams, perBox }: Sachet) {
+  const gap = 0.17
+  const fit = (n: number, size: number) => (4.5 - gap * (n - 1)) / (n * size)
+  let rows = 1,
+    scale = 0
+  for (let r = 1; r <= perBox; r++) {
+    const s = Math.min(fit(Math.ceil(perBox / r), bagWidth), fit(r, bagHeight))
+    if (s > scale) {
+      scale = s
+      rows = r
+    }
+  }
+  const slots: { x: number; y: number }[] = []
+  for (let r = 0; r < rows; r++) {
+    const cols = Math.floor(perBox / rows) + Number(r < perBox % rows)
+    for (let i = 0; i < cols; i++)
+      slots.push({
+        x: (i - (cols - 1) / 2) * (bagWidth * scale + gap),
+        y: ((rows - 1) / 2 - r) * (bagHeight * scale + gap),
+      })
+  }
+  const depth = scale * (grams / 7)
+  return { slots, scale, depth, z: 0.44 - 0.32 * depth }
+}
 const smooth = (v: number, start: number, end: number) => T.MathUtils.smoothstep(v, start, end)
 const bell = (v: number) => Math.exp(-v * v)
 
 // t runs from the folded foot to the tear edge. Keep the back nearly
 // straight and let the front fall away from it as the leaves fill the foot.
-export function pouchGeometry() {
-  const cols = 100,
-    rows = 160
+export function pouchGeometry(small = false) {
+  const cols = small ? 24 : 100,
+    rows = small ? 64 : 160
   const vertices: number[] = [],
     uv: number[] = [],
     indices: number[] = []
@@ -36,7 +63,7 @@ export function pouchGeometry() {
         const u = i / cols,
           s = 2 * u - 1,
           edge = Math.abs(s)
-        const lip = Math.max(0, 1 - Math.abs(i - 68) / 1.25) * 0.064
+        const lip = Math.max(0, 1 - Math.abs(i - Math.round(cols * 0.68)) / 1.25) * 0.064
         const corner = 0.109 * (1 - Math.sqrt(1 - Math.max(0, (edge - 0.88) / 0.12) ** 2))
         const x = s * (bagWidth / 2 - 0.047 * (1 - toe) - 0.012 * neck + 0.006 * Math.sin(13 * t + s))
         const trim = (corner + 0.012 + 0.012 * Math.cos(5 * s)) * (1 - smooth(t, 0, footSeal))
@@ -90,7 +117,7 @@ export function pouchGeometry() {
   // near the neck, open into a printable panel and fold back into the foot.
   const stride = cols + 1,
     face = stride * (rows + 1)
-  const divisions = 32
+  const divisions = small ? 8 : 32
   const start = indices.length
   for (const wall of [-1, 1]) {
     for (let j = 0; j <= rows; j++) {

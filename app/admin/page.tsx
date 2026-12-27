@@ -34,8 +34,8 @@ import {
 type Fees = Catalog['fees']
 const feeNames = {
   cake: '棉纸印刷',
-  loose: '独立袋印刷',
-  gift: '单件礼盒含内托',
+  loose: '独立袋印刷（每包）',
+  gift: '单饼或散茶礼盒含内托',
   doubleGift: '双饼礼盒含内托',
   linen: '布纹纸升级',
   pearl: '珠光纸升级',
@@ -187,7 +187,7 @@ function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
           ))}
       </div>
       <h3>批量折扣</h3>
-      <p className="sub">只对茶叶单价打折。例如填入 95，满指定套数时茶价按 95% 计。</p>
+      <p className="sub">只对茶叶单价打折。散茶按克重折算，装盒按盒数、无盒按包数判断折扣。</p>
       <div className="fields">
         <FormField label="折扣起点（套）" name="threshold" value={fees.threshold} min={10} max={500} />
         <FormField label="折后茶价（%）" name="percent" value={fees.percent} min={1} max={100} />
@@ -424,7 +424,7 @@ export default function Admin() {
             <table>
               <thead>
                 <tr>
-                  {['批次 / 产地', '工艺', '海拔', '树龄', '饼茶 / 饼', '散茶 / 袋', '状态', '操作'].map(
+                  {['批次 / 产地', '工艺', '海拔', '树龄', '饼茶 / 饼', '散茶 / 100 g', '状态', '操作'].map(
                     (t) => (
                       <th key={t}>{t}</th>
                     ),

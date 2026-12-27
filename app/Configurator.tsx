@@ -28,6 +28,12 @@ import {
   type Form,
   type Lot,
   active,
+  boxContents,
+  defaultSachet,
+  maxPerBox,
+  purchaseUnit,
+  sachetWeights,
+  type Sachet,
   printLot,
   configSchema,
   contactSchema,
@@ -308,6 +314,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     { form, inner, gift, quantity } = config
   const { pack, lot, second, total, lines, edition, units } = quote(config, book),
     current = draft[form]
+  const unit = purchaseUnit(config)
+  const sachet = draft.loose.sachet
   const [link, setLink] = useState('')
   useEffect(() => {
     setLink('')
@@ -322,6 +330,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         const c = configSchema.parse(data)
         quote(c, catalog)
         const d = initial(catalog)
+        if (c.form === 'loose') d.loose.sachet = c.sachet
         Object.assign(d, { lot: c.lot, form: c.form, quantity: c.quantity })
         Object.assign(d[c.form], {
           inner: c.inner,
@@ -379,7 +388,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           {pack.name} · {pack.grams} g / {pack.unit}
         </b>
         <p>
-          {config.pair ? '每盒 2 饼 · ' : ''}共 {units} {pack.unit}，净重 {units * pack.grams} g
+          {boxContents(config) && boxContents(config) + ' · '}共 {units} {pack.unit}，净重{' '}
+          {units * pack.grams} g
         </p>
         {second && (
           <p>
@@ -482,6 +492,39 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
   function design(part: Partial<typeof current>) {
     change({ [form]: { ...current, ...part } })
   }
+  function setSachet(part: Partial<Sachet>) {
+    change({ loose: { ...draft.loose, sachet: { ...(sachet ?? defaultSachet), ...part } } })
+    if (gift) show('open')
+  }
+  const sachetPicker = form === 'loose' && (
+    <div className="field">
+      <div className="two">
+        <Select
+          label="单包克重"
+          values={[...sachetWeights.map((g) => g + ' g'), ...(sachet ? [] : ['100 g'])]}
+          value={pack.grams + ' g'}
+          onChange={(v) => {
+            const grams = sachetWeights.find((g) => v === g + ' g')
+            if (grams) setSachet({ grams })
+          }}
+        />
+        {gift && sachet && (
+          <Select
+            label="每盒包数"
+            values={Array.from({ length: maxPerBox }, (_, i) => i + 1 + ' 包')}
+            value={sachet.perBox + ' 包'}
+            onChange={(v) => setSachet({ perBox: parseInt(v, 10) })}
+          />
+        )}
+      </div>
+      <p className="muted" aria-live="polite">
+        {gift
+          ? `每盒净重 ${pack.grams * (sachet?.perBox ?? 1)} g · ${quantity} 盒共 ${units} ${pack.unit}`
+          : '不配礼盒，按单包采购'}
+        {' · '}总净重 {units * pack.grams} g
+      </p>
+    </div>
+  )
   function updateLot(key: 'process' | 'origin' | 'year' | 'age' | 'altitude', value: string) {
     const keys = ['process', 'origin', 'year', 'altitude', 'age'] as const
     const score = (l: Lot) => keys.reduce((n, k, i) => n + (l[k] === lot[k] ? 1 << (4 - i) : 0), 0)
@@ -500,6 +543,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     if (i === 3 && !configSchema.safeParse(config).success) {
       const badInner = !configSchema.safeParse({
         ...config,
+        sachet: undefined,
         gift: null,
         pair: false,
         second: undefined,
@@ -530,7 +574,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     }
     tell('')
     setStep(i)
-    show(i === 1 || !gift ? 'inner' : i === 2 ? 'box' : 'all')
+    show(i === 1 || !gift ? 'inner' : i === 2 ? (config.sachet ? 'open' : 'box') : 'all')
     panel.current?.scrollTo(0, 0)
   }
   function count(next: string) {
@@ -542,7 +586,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       <div>
         <b>采购数量</b>
         <p className="muted">
-          10 套起订 · 满 {fees.threshold} 套茶价 {fees.percent / 10} 折
+          10 {unit}起订 · 满 {fees.threshold} {unit}茶价 {fees.percent / 10} 折
         </p>
       </div>
       <div className="counter">
@@ -550,7 +594,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           <Minus />
         </button>
         <input
-          aria-label="采购套数"
+          aria-label={'采购' + unit + '数'}
           inputMode="numeric"
           value={amount}
           onChange={(e) => {
@@ -560,7 +604,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             if (!correct) setAmount(String(quantity))
           }}
         />
-        <span>套</span>
+        <span>{unit}</span>
         <button aria-label="增加数量" disabled={+amount >= 500} onClick={() => count(String(+amount + 1))}>
           <Plus />
         </button>
@@ -669,7 +713,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         <aside className="configPane" aria-label="定制选项">
           <DrawerGrip expanded={expanded} set={setExpanded} />
           <div className="panel" id="options" ref={panel}>
-            <div className="content">
+            <div className="content" data-sachets={form === 'loose' && step === 0}>
               <div className="stepHeading">
                 <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
                 <span>0{step + 1} / 04</span>
@@ -693,7 +737,9 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                           <span>
                             {forms[f].name}
                             <small>
-                              {forms[f].grams} g / {forms[f].unit}
+                              {f === 'loose' && sachet
+                                ? sachet.grams + ' g / 包'
+                                : forms[f].grams + ' g / ' + forms[f].unit}
                             </small>
                           </span>
                           {form === f && (
@@ -705,6 +751,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                       ))}
                     </div>
                   </div>
+                  {sachetPicker}
                   <div className="field">
                     制作工艺
                     <Choices
@@ -777,17 +824,18 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                     <Choices
                       items={[
                         '不配礼盒',
-                        forms[form].gift + ' +' + money(fees.gift),
+                        (config.sachet ? '散茶礼盒' : forms[form].gift) + ' +' + money(fees.gift),
                         ...(form === 'cake' ? ['双饼礼盒 +' + money(fees.doubleGift)] : []),
                       ]}
                       selected={config.pair ? 2 : gift ? 1 : 0}
                       onPick={(i) => {
                         editSecond(false)
                         design({ boxed: !!i, pair: i === 2 })
-                        show(i === 2 ? 'open' : i ? 'box' : 'inner')
+                        show(!i ? 'inner' : i === 2 || config.sachet ? 'open' : 'box')
                       }}
                     />
                   </div>
+                  {sachetPicker}
                   {config.pair && (
                     <div className="field">
                       <label>
@@ -887,7 +935,9 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                       />
                     </>
                   ) : (
-                    <p className="muted">保留{pack.pack}包装，已扣除礼盒和盒面制版费用。</p>
+                    form === 'cake' && (
+                      <p className="muted">保留{pack.pack}包装，已扣除礼盒和盒面制版费用。</p>
+                    )
                   )}
                 </>
               )}
@@ -898,7 +948,15 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                       title="选配清单"
                       value="order"
                       summary={
-                        lot.origin + ' · ' + lot.year + ' 年' + lot.process + ' · ' + quantity + ' 套'
+                        config.sachet
+                          ? pack.grams +
+                            ' g' +
+                            (gift ? ' × ' + config.sachet.perBox + ' 包' : '') +
+                            ' · ' +
+                            quantity +
+                            ' ' +
+                            unit
+                          : lot.origin + ' · ' + lot.year + ' 年' + lot.process + ' · ' + quantity + ' 套'
                       }
                     >
                       {summary}
@@ -1054,7 +1112,13 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                   }}
                 >
                   {d[d.form].inner.title} · {active(d).pair ? '双饼礼盒' : forms[d.form].name} ×{' '}
-                  {d.quantity} 套<small>{time}　恢复方案</small>
+                  {d.quantity} {purchaseUnit(active(d))}
+                  <small>
+                    {d.form === 'loose' &&
+                      d.loose.sachet &&
+                      `${d.loose.sachet.grams} g × ${d.loose.boxed ? d.loose.sachet.perBox : 1} 包 · `}
+                    {time}　恢复方案
+                  </small>
                 </button>
                 <button
                   aria-label="移除方案"
@@ -1072,7 +1136,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             {details}
             <h3>预估合计　{money(total)}</h3>
             <p className="muted">
-              共 {quantity} 套，每个定制面收一次制版费。示例价，税运另议，最终以厂家确认为准。
+              共 {quantity} {unit}，每个定制面收一次制版费。示例价，税运另议，最终以厂家确认为准。
             </p>
           </>
         )}
@@ -1148,7 +1212,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
               <div className="orderReview">
                 <div className="reviewTotal">
                   <span>
-                    {pack.name} · {quantity} 套
+                    {pack.name} · {quantity} {unit}
                   </span>
                   <strong>{money(total)}</strong>
                 </div>

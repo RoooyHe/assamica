@@ -37,7 +37,7 @@ export default function Templates({
       stopped = true
       clearTimeout(timer)
     }
-  }, [surface, form, lot.id, lot.mixed, presets])
+  }, [surface, form, lot.id, lot.mixed, lot.sachet?.grams, lot.sachet?.perBox, presets])
   return (
     <div className="field">
       <span>风格模板</span>

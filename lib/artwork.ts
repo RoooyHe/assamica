@@ -289,7 +289,7 @@ function pouchLabel(c: Pen, lot: Lot, ink: string) {
     [
       ['品名', '普洱' + lot.process],
       ['形态', '散茶'],
-      ['净含量', forms.loose.grams + ' g'],
+      ['净含量', (lot.sachet?.grams ?? forms.loose.grams) + ' g'],
       ['批次', lot.id],
     ],
     [
@@ -513,6 +513,11 @@ export function drawLayers(
     Array.from(t).forEach((v, i, list) => c.fillText(v, x, mid + (i - (list.length - 1) / 2) * step))
   }
   const bag = surface === 'loose'
+  const grams = lot.sachet?.grams ?? forms[form].grams
+  const weight =
+    surface === 'box' && lot.sachet
+      ? `${grams} g × ${lot.sachet.perBox} 包`
+      : grams + ' g' + (surface === 'pair' ? ' × 2' : '')
   if (bag && back) pouchLabel(c, lot, ink)
   else if (!back) {
     if (a.logo) {
@@ -580,11 +585,7 @@ export function drawLayers(
     c.shadowColor = base
     c.shadowBlur = 8
     label(
-      (lot.mixed ? '双茗' : lot.year) +
-        '  ·  ' +
-        forms[form].grams +
-        ' g' +
-        (surface === 'pair' ? ' × 2' : ''),
+      (lot.mixed ? '双茗' : lot.year) + '  ·  ' + weight,
       h * (bag ? 0.802 : 0.816),
       bag ? 57 : 34,
       bag ? ink : dark ? '#ffebc4' : '#102f26',
@@ -594,16 +595,7 @@ export function drawLayers(
   } else {
     label(brandName, h * 0.436, 46, ink, 7, families[0])
     label(lot.mixed ? '双茗普洱' : lot.origin + ' · 普洱' + lot.process, h * 0.5, 34, ink)
-    label(
-      (lot.mixed ? '双茗' : lot.year) +
-        '  /  ' +
-        forms[form].grams +
-        ' g' +
-        (surface === 'pair' ? ' × 2' : ''),
-      h * 0.563,
-      28,
-      ink,
-    )
+    label((lot.mixed ? '双茗' : lot.year) + '  /  ' + weight, h * 0.563, 28, ink)
   }
   c.restore()
 }

@@ -23,7 +23,7 @@ export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
 export const patterns = ['远山', '云海', '涟漪', '竹影', '素面']
 export const edition = 'demo-v1'
 
-// Each row contains the price of one cake and one pouch for this sample batch.
+// Each row contains the price of one cake and 100 g of loose tea.
 const rows = [
   [120, 39],
   [98, 32],
@@ -56,8 +56,19 @@ export const lots = rows.flatMap(([cake, loose], i) =>
     loose: (loose + p * 3) * 100,
   })),
 )
-export type Lot = (typeof lots)[number] & { mixed?: boolean }
+export const sachetWeights = [5, 6, 7] as const
+export const maxPerBox = 30
+const sachetSchema = z
+  .object({
+    grams: z.literal(sachetWeights),
+    perBox: z.number().int().min(1).max(maxPerBox),
+  })
+  .strict()
+export type Sachet = z.infer<typeof sachetSchema>
+export const defaultSachet: Sachet = { grams: 5, perBox: 10 }
+export type Lot = (typeof lots)[number] & { mixed?: boolean; sachet?: Sachet }
 export function printLot(lot: Lot, c: Config): Lot {
+  if (c.sachet) return { ...lot, sachet: c.sachet }
   return c.second ? { ...lot, mixed: true } : lot
 }
 const fee = z.number().int().min(0).max(10000000)
@@ -259,12 +270,15 @@ export const configSchema = z
     second: lotId.optional(),
     secondArt: art.optional(),
     pair: z.boolean().optional(),
+    // Omitted on legacy 100 g single-bag plans and historical orders.
+    sachet: sachetSchema.optional(),
     quantity: z.number().int().min(10).max(500),
   })
   .strict()
   .refine((c) => c.inner.material === undefined && c.secondArt?.material === undefined)
   .refine((c) => (!c.second && !c.secondArt) || !!c.pair)
   .refine((c) => !c.pair || (c.form === 'cake' && !!c.gift))
+  .refine((c) => !c.sachet || (c.form === 'loose' && (!!c.gift || c.sachet.perBox === 1)))
 export type Config = z.infer<typeof configSchema>
 export const contactSchema = z
   .object({
@@ -319,7 +333,7 @@ export function initial(book: Catalog = defaultCatalog) {
     lot: book.lots[0].id,
     quantity: 20,
     cake: blankDesign(),
-    loose,
+    loose: { ...loose, sachet: { ...defaultSachet } as Sachet | undefined },
   }
 }
 export type Draft = ReturnType<typeof initial>
@@ -331,6 +345,9 @@ export function active(d: Draft): Config {
     lot,
     quantity,
     inner: d[form].inner,
+    ...(form === 'loose' && d.loose.sachet
+      ? { sachet: { ...d.loose.sachet, perBox: d.loose.boxed ? d.loose.sachet.perBox : 1 } }
+      : {}),
     gift: d[form].boxed ? { ...d[form].box, material: d[form].box.material ?? 0 } : null,
     ...(pair
       ? {
@@ -344,17 +361,38 @@ export function active(d: Draft): Config {
 export function money(fen: number) {
   return '¥' + (fen / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 }
+export function boxContents(c: Config) {
+  if (c.pair) return '每盒 2 饼'
+  if (!c.gift || !c.sachet) return ''
+  const { grams, perBox } = c.sachet
+  return `每盒 ${perBox} 包（${grams * perBox} g）`
+}
+export function purchaseUnit(c: Config) {
+  return c.sachet ? (c.gift ? '盒' : '包') : '套'
+}
 export function quote(c: Config, book: Catalog = defaultCatalog) {
   const lot = book.lots.find((l) => l.id === c.lot && l.enabled)
   if (!lot) throw new Error('批次已下架')
   const second = c.second ? book.lots.find((l) => l.enabled && l.id === c.second) : undefined
   if (c.second && !second) throw Error('第二饼已下架')
   const { fees, edition } = book
-  const pack = { ...forms[c.form], gift: c.pair ? '双饼礼盒' : forms[c.form].gift, fee: fees[c.form] },
+  const pack = {
+      ...forms[c.form],
+      gift: c.pair ? '双饼礼盒' : forms[c.form].gift,
+      fee: fees[c.form],
+      ...(c.sachet
+        ? {
+            grams: c.sachet.grams,
+            unit: '包',
+            gift: `散茶礼盒 · ${c.sachet.perBox} 包`,
+          }
+        : {}),
+    },
     n = c.quantity,
-    units = n * (c.pair ? 2 : 1)
-  const price =
-    n >= fees.threshold ? Math.max(1, Math.round((lot[c.form] * fees.percent) / 100)) : lot[c.form]
+    units = n * (c.pair ? 2 : c.gift && c.sachet ? c.sachet.perBox : 1)
+  // Round once to fen per retail unit, after the quantity discount.
+  const rate = n >= fees.threshold ? fees.percent : 100
+  const price = Math.max(1, Math.round((lot[c.form] * pack.grams * rate) / (forms[c.form].grams * 100)))
   const foilCount =
     (c.inner.foil ? (c.secondArt ? n : units) : 0) + (c.secondArt?.foil ? n : 0) + (c.gift?.foil ? n : 0)
   const lines = [
@@ -411,8 +449,8 @@ export function describe(a: Art) {
 export function letter(c: Config, contact: Contact, book: Catalog = defaultCatalog) {
   const { lot, second, pack, lines, total, units } = quote(c, book)
   return [
-    '普洱茶定制采购需求 · ' + c.quantity + ' 套',
-    (c.pair ? '每盒 2 饼 · ' : '') +
+    '普洱茶定制采购需求 · ' + c.quantity + ' ' + purchaseUnit(c),
+    (boxContents(c) ? boxContents(c) + ' · ' : '') +
       '共 ' +
       units +
       ' ' +

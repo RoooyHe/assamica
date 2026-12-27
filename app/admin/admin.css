@@ -396,7 +396,7 @@
     content: '饼茶';
   }
   .factory td:nth-child(6)::before {
-    content: '散茶';
+    content: '散茶 / 100 g';
   }
   .factory td:nth-child(n + 7) {
     border-top: 1px solid var(--edge);

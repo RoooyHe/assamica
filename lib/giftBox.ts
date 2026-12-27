@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { brandName } from './brand'
-import { bagWidth, bagHeight } from './pouch'
+import { bagWidth, bagHeight, pouchLayout } from './pouch'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Form, Lot } from './catalog'
 
@@ -125,27 +125,30 @@ export function caseBox(
     slab(group, 0.145, 5.11, 0.035, dir * (2.48 + extra / 2), 2.57, 0.735, edge, 0.01)
     slab(group, 4.84 + extra, 0.145, 0.035, 0, 2.57 + dir * 2.48, 0.735, edge, 0.01)
   }
-  // Continuous inset with an actual cutout for the round cake or the taller pouch.
+  // The inset uses the same centers as the instanced pouches in the open box.
+  const layout = lot.sachet && pouchLayout(lot.sachet)
   const tray = new T.Shape()
   tray.moveTo(-half, -2.41)
   tray.lineTo(half, -2.41)
   tray.lineTo(half, 2.41)
   tray.lineTo(-half, 2.41)
   tray.closePath()
-  for (const center of pair ? [-2.32, 2.32] : [0]) {
+  const slots = layout?.slots ?? (pair ? [-2.32, 2.32] : [0]).map((x) => ({ x, y: 0 }))
+  for (const { x: center, y: row } of slots) {
     const hole = new T.Path()
     if (form === 'cake') hole.absarc(center, 0, 2.255, 0, 2 * Math.PI, true)
     else {
-      const x = bagWidth / 2 + 0.077,
-        y = bagHeight / 2 + 0.08
-      hole.moveTo(-x, -y)
-      hole.lineTo(-x, y)
-      hole.lineTo(x, y)
-      hole.lineTo(x, -y)
+      const scale = layout?.scale ?? 1
+      const x = (bagWidth / 2) * scale + (layout ? 0.05 : 0.077),
+        y = (bagHeight / 2) * scale + (layout ? 0.05 : 0.08)
+      hole.moveTo(center - x, row - y)
+      hole.lineTo(center - x, row + y)
+      hole.lineTo(center + x, row + y)
+      hole.lineTo(center + x, row - y)
       hole.closePath()
     }
     tray.holes.push(hole)
-    slab(group, 0.38, 0.42, 0.035, center, 0.31, 0.46, ribbon)
+    if (!layout) slab(group, 0.38, 0.42, 0.035, center, 0.31, 0.46, ribbon)
   }
   const insert = new T.Mesh(
     new T.ExtrudeGeometry(tray, {
@@ -161,7 +164,10 @@ export function caseBox(
   group.add(insert)
   if (form === 'cake') slab(group, 4.76 + extra, 4.76, 0.65, 0, 2.57, -0.445, bed)
 
-  if (form === 'loose') slab(group, 4.76, 4.76, 0.25, 0, 2.57, -0.625, bed)
+  if (form === 'loose') {
+    const floor = layout ? layout.z - 0.56 * layout.depth : -0.5
+    slab(group, 4.76, 4.76, 0.25, 0, 2.57, floor - 0.125, bed)
+  }
   if (pair) slab(group, 9.65, 0.066, 0.097, 0, 5.1, 0.754, wall)
   const hinge = new T.Group()
   hinge.name = 'hinge'

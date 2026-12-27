@@ -23,6 +23,7 @@ const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待
   json_extract(o.snapshot,'$.estimate.lot.process') AS process,
   json_extract(o.snapshot,'$.estimate.pack.name') AS form,
   json_extract(o.snapshot,'$.estimate.pack.unit') AS unit,
+  json_extract(o.snapshot,'$.request.config.sachet.grams') AS grams,
   json_extract(o.snapshot,'$.request.config.quantity') AS quantity,
   coalesce(json_extract(o.snapshot,'$.estimate.units'),json_extract(o.snapshot,'$.estimate.lines[0].count')) AS units,
   CASE WHEN json_extract(o.snapshot,'$.request.config.gift') IS NULL THEN '无盒' ELSE json_extract(o.snapshot,'$.estimate.pack.gift') END AS pack,

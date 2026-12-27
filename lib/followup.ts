@@ -28,6 +28,7 @@ export type Summary = {
   form: string
   quantity: number
   units: number
+  grams: number | null
   unit: string
   pack: string
   total: number

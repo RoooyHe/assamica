@@ -123,7 +123,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
               <span>{order.state}</span>
             </h3>
             <p>
-              {order.pack} · {order.quantity} 套　预估 {money(order.total)}
+              {order.pack} · {order.quantity} {order.purchaseUnit}　预估 {money(order.total)}
             </p>
             <button
               onClick={() =>
