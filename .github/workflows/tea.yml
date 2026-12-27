@@ -50,6 +50,6 @@ jobs:
           printf '%s\n' "$PIN" | tr -d '\r' > "$dir/hosts"
           unset KEY PIN
           git archive --format=tar "$GITHUB_SHA" app lib server public package.json package-lock.json next.config.mjs tsconfig.json |
-            ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            ssh -C -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" \
               -i "$dir/key" "root@$HOST" "release $GITHUB_SHA" 2>/dev/null
