@@ -38,6 +38,7 @@ with tarfile.open(fileobj=sys.stdin.buffer,mode="r|") as archive:
   target.parent.mkdir(parents=True,exist_ok=True)
   target.write_bytes(archive.extractfile(f).read())
 ' "$dir"
+chmod -R u=rwX,go=rX "$dir"
 cp src/Dockerfile "$dir/"
 echo 'Building production image' >&3
 docker build -t assamica:candidate "$dir" </dev/null
