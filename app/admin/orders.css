@@ -1,0 +1,216 @@
+.factory .queue {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.orderRow {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr 1.5fr 1fr 0.88fr 0.7fr 18px;
+  align-items: center;
+  text-align: left;
+  gap: 15px;
+  padding: 18px 22px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.orderRow span {
+  overflow-wrap: anywhere;
+}
+.orderRow + .orderRow {
+  border-top: 1px solid var(--edge);
+}
+.factory .queue .orderRow:hover:not(.queueTitle) {
+  background: #fafbf6;
+  color: var(--green);
+}
+.orderNo {
+  font-weight: 600;
+  color: var(--green);
+}
+.queueTitle {
+  background: #edf1eb;
+  color: #58665c;
+  font-size: 13px;
+  padding-block: 13px;
+}
+.mailState {
+  font-size: 13px;
+  color: #5a675c;
+}
+.stageTag {
+  font-size: 12px;
+  border-radius: 16px;
+  padding: 5px 11px;
+  justify-self: start;
+  background: #f9f0d9;
+  color: #845717;
+}
+.stageTag.phase1 {
+  background: #e9f3fa;
+  color: #33618b;
+}
+.stageTag.phase2 {
+  background: #e1f0e7;
+  color: #225236;
+}
+.stageTag.phase3 {
+  background: #eee;
+  color: #636964;
+}
+.pages {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  color: var(--quiet);
+  font-size: 13px;
+  margin: 20px 0;
+}
+.factory .orders dialog {
+  width: min(94vw, 940px);
+}
+.orderColumns {
+  display: grid;
+  grid-template-columns: 1.34fr 1fr;
+  gap: 28px;
+}
+.orderColumns pre {
+  margin: 15px 0;
+  background: #f7f7f3;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.proofs {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.proofs a {
+  flex-direction: column;
+  flex: 1;
+  align-items: center;
+  font-size: 13px;
+}
+.proofs img {
+  height: 155px;
+  width: 100%;
+  object-fit: contain;
+}
+.proofs a span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.proofs a svg {
+  width: 14px;
+}
+.factory .orderColumns .secondary {
+  margin: 0 auto;
+}
+.activity {
+  border-left: 1px solid var(--edge);
+  padding-left: 25px;
+}
+.statusPicker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 16px 0;
+}
+.statusPicker button {
+  border: 1px solid var(--edge);
+  padding: 10px 0;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.statusPicker button[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--soft);
+  font-weight: 600;
+}
+.activity textarea {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  border-radius: 8px;
+  border: 1px solid #cfd4ca;
+  resize: vertical;
+  padding: 10px;
+  font: inherit;
+}
+.timeline {
+  margin: 25px 0 0 5px;
+  border-left: 1px solid var(--edge);
+}
+.timeline div {
+  padding: 0 0 20px 15px;
+  position: relative;
+}
+.timeline div:before {
+  position: absolute;
+  content: '';
+  width: 8px;
+  height: 8px;
+  left: -4px;
+  top: 7px;
+  background: #5b8067;
+  border-radius: 5px;
+}
+.timeline p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-top: 5px;
+}
+@media (max-width: 960px) {
+  .orderRow {
+    grid-template-columns: 1.4fr 0.8fr 1.5fr 1fr 0.9fr 0.85fr 12px;
+    padding: 14px 10px;
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .factory .factoryTabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .factory .factoryTabs button {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .factory .factoryTabs svg {
+    width: 16px;
+  }
+  .queueTitle {
+    display: none;
+  }
+  .orderRow {
+    grid-template-columns: 1.4fr 1fr;
+    padding: 16px;
+    gap: 12px;
+  }
+  .orderRow > :nth-child(even) {
+    justify-self: end;
+  }
+  .orderRow svg {
+    display: none;
+  }
+  .orderColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity {
+    border: 0;
+    padding: 0;
+  }
+  .factory .orders dialog {
+    padding: 16px;
+  }
+  .proofs img {
+    height: 115px;
+  }
+  .orders h2 {
+    font-size: 17px;
+  }
+}

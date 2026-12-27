@@ -1,0 +1,347 @@
+import { palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
+
+import { placement, size, type Surface, titleSize } from './placement.ts'
+export { size, type Surface } from './placement.ts'
+const families = ['"Ma Shan Zheng",KaiTi,serif', '"Songti SC",SimSun,serif', '"Microsoft YaHei",sans-serif']
+type Pen = CanvasRenderingContext2D
+function random(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+function line(c: Pen, x: number, y: number, u: number, v: number) {
+  c.beginPath()
+  c.moveTo(x, y)
+  c.lineTo(u, v)
+  c.stroke()
+}
+function dot(c: Pen, x: number, y: number, r: number, fill: string) {
+  c.fillStyle = fill
+  c.beginPath()
+  c.arc(x, y, r, 0, Math.PI * 2)
+  c.fill()
+}
+function peaks(c: Pen, h: number, dark: boolean, foil: string, pattern: number) {
+  const rand = random(3729)
+  c.save()
+  const colors = ['#c0bda4', '#a4ab92', '#7b8f7a', '#526f62', '#325a4e', '#193e37', '#11362d']
+  for (let layer = 0; layer < 7; layer++) {
+    const ridge: number[] = []
+    const base = h * (0.577 + layer * 0.057)
+    const rough = Array.from({ length: 10 }, (_, n) =>
+      Array.from({ length: 2 ** n + 2 }, () => rand() - 0.5),
+    )
+    for (let x = 0; x <= 1200; x++) {
+      let y = base + Math.sin(x * 0.008 + layer * 2) * 45 + Math.sin(x * 0.017 + layer * 3) * 21
+      rough.forEach((row, n) => {
+        const p = (x / 1200) * 2 ** n,
+          idx = Math.floor(p),
+          t = p - idx
+        y += (row[idx] * (1 - t) + row[idx + 1] * t) * 172 * Math.pow(pattern ? 0.43 : 0.63, n)
+      })
+      ridge.push(y + 100 * Math.exp(-(((x - 580) / 272) ** 2)))
+    }
+    const fill = c.createLinearGradient(0, base - 70, 0, base + 240)
+    fill.addColorStop(0, dark ? 'rgba(0,0,0,.40)' : colors[layer])
+    fill.addColorStop(1, dark ? 'rgba(0,0,0,.05)' : '#f8f4e4')
+    c.fillStyle = fill
+    c.beginPath()
+    c.moveTo(0, h)
+    ridge.forEach((y, x) => c.lineTo(x, y))
+    c.lineTo(1200, h)
+    c.fill()
+    c.save()
+    c.clip()
+    c.strokeStyle = dark ? foil : colors[layer]
+    for (let j = 0; j < 1600; j++) {
+      const x = (rand() * 1199) | 0,
+        y = ridge[x] + rand() ** 2 * 124
+      c.globalAlpha = rand() * 0.22
+      c.lineWidth = rand() * 2.5
+      line(c, x, y, x + rand() * 12 + 6, y + rand() * 30 + 3)
+    }
+    c.restore()
+    c.strokeStyle = foil
+    for (let k = 0; k < (dark || pattern ? 19 : 2); k++) {
+      c.lineWidth = k ? 1.1 : 2.5
+      c.globalAlpha = k ? 0.67 - k * 0.028 : 0.97
+      c.beginPath()
+      for (let x = 0; x <= 1200; x += 2)
+        c.lineTo(x, ridge[x] + k * (4 + Math.sin(x * 0.016) * 2) + k * k * 0.14)
+      c.stroke()
+    }
+    c.globalAlpha = 1
+    if (!pattern && layer >= 2) {
+      for (let i = 0; i < 175; i++) {
+        const x = (rand() * 1199) | 0,
+          y = ridge[x] + 6,
+          size = (0.2 + rand() ** 2) * layer * 9
+        c.strokeStyle = dark ? foil : colors[layer]
+        c.lineWidth = 1.3
+        c.globalAlpha = dark ? 0.55 : 0.84
+        line(c, x, y, x, y - size)
+        for (let j = 0; j < 19; j++) {
+          const dy = rand() * 0.8 * size
+          line(c, x, y - size + dy, x + (rand() - 0.5) * (0.65 * dy + 4), y - size + dy + size * 0.11)
+        }
+      }
+    }
+    c.globalAlpha = 1
+  }
+  c.restore()
+}
+function fibers(c: Pen, w: number, h: number, strength: number) {
+  const rand = random(55),
+    data = c.getImageData(0, 0, w, h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const idx = 4 * (y * w + x)
+      const g = (rand() + rand() - 1) * strength
+      for (let k = 0; k < 3; k++) data.data[idx + k] += g
+    }
+  c.putImageData(data, 0, 0)
+  for (let i = 0; i < 17000; i++) {
+    const x = w * rand(),
+      y = h * rand()
+    c.strokeStyle = rand() > 0.5 ? '#ffeed622' : '#24170619'
+    c.lineWidth = rand() * 1.7
+    line(c, x, y, x + rand() * 16 - 8, y + rand() * 10 - 5)
+  }
+}
+
+// Reuse identical glyph positions for the color layer, foil mask and JPEG proof.
+export function printTitle(c: Pen, a: Art, surface: Surface, mask = false) {
+  const text = Array.from(a.title.trim() || '茶')
+  const { x, y, scale } = placement(surface, a, 'title')
+  const fs = titleSize(a) * scale
+  c.save()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = fs + 'px ' + families[a.font]
+  c.fillStyle = palettes[a.color].ink
+  if (mask) c.fillStyle = '#ff36ff'
+  else if (a.foil) {
+    const gold = c.createLinearGradient(x - 90, y - 240, x + 90, y + 240)
+    const stops =
+      a.color === 0
+        ? ['#815016', '#c79242', '#92601c', '#cf9d4d', '#744311']
+        : ['#dda752', '#fff0b0', '#dc9d41', '#ffe8a1', '#d89f4e']
+    stops.forEach((v, i) => gold.addColorStop(i / 4, v))
+    c.fillStyle = gold
+  }
+  if (a.layout?.horizontal) c.fillText(text.join(''), x, y, fs * text.length)
+  else text.forEach((v, i) => c.fillText(v, x, y + (i - (text.length - 1) / 2) * fs * 0.99))
+  c.restore()
+}
+export function artwork(surface: Surface, a: Art, lot: Lot, form: Form, back = false) {
+  const { w, h } = size(surface)
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  drawArt(canvas.getContext('2d', { willReadFrequently: true })!, surface, a, lot, form, back)
+  return canvas
+}
+export function drawArt(
+  c: Pen,
+  surface: Surface,
+  a: Art,
+  lot: Lot,
+  form: Form,
+  back = false,
+  logoCanvas?: HTMLCanvasElement,
+) {
+  drawBackground(c, surface, a, back)
+  drawLayers(c, surface, a, lot, form, back, logoCanvas)
+}
+export function drawBackground(c: Pen, surface: Surface, a: Art, back = false) {
+  c.save()
+  const { w, h } = size(surface),
+    cake = surface === 'cake',
+    box = surface === 'box' || surface === 'pair'
+  const { base, ink, foil } = palettes[a.color],
+    dark = a.color !== 0
+  const rand = random(930)
+  c.fillStyle = base
+  c.fillRect(0, 0, w, h)
+  if (!back) {
+    c.save()
+    c.scale(w / 1200, 1)
+    peaks(c, h, dark, foil, a.pattern)
+    c.restore()
+    c.save()
+    c.translate(w / 2 - 600, 0)
+    dot(c, 823, h * (a.layout?.horizontal ? 0.286 : 0.354), 57, dark ? foil : '#b94c32')
+    c.strokeStyle = ink
+    c.lineWidth = 3
+    if (a.layout?.horizontal) c.translate(-45, -106)
+    for (const [x, y, s] of [
+      [286, 475, 16],
+      [330, 452, 12],
+      [263, 438, 9],
+    ]) {
+      c.beginPath()
+      c.moveTo(x - s, y - s * 0.48)
+      c.quadraticCurveTo(x - 5, y - s * 0.65, x, y + 3)
+      c.quadraticCurveTo(x + s * 0.6, y - s * 0.72, x + s, y - s * 0.5)
+      c.stroke()
+    }
+    c.restore()
+  }
+  if (box) {
+    c.strokeStyle = foil
+    c.lineWidth = 2
+    c.strokeRect(42, 42, w - 84, h - 84)
+    c.lineWidth = 1
+    c.strokeRect(51, 51, w - 102, h - 102)
+  }
+  if (cake) {
+    c.strokeStyle = foil
+    for (const r of [514, 522]) {
+      c.beginPath()
+      c.arc(600, 600, r, 0, Math.PI * 2)
+      c.lineWidth = r === 514 ? 2 : 1
+      c.stroke()
+    }
+    c.save()
+    c.translate(600, 600)
+    for (let i = 0; i < 235; i++) {
+      c.rotate(0.0268)
+      const len = back ? 600 : 25 + rand() ** 2 * 180,
+        k = rand() * 39 - 20
+      c.beginPath()
+      c.moveTo(-12, 613)
+      c.lineTo(k, 610 - len)
+      c.lineTo(13, 615)
+      const fade = c.createLinearGradient(0, 610 - len, 0, 610)
+      fade.addColorStop(0, '#32200200')
+      fade.addColorStop(1, back ? '#210e0055' : '#50381043')
+      c.fillStyle = fade
+      c.fill()
+      c.strokeStyle = '#fff6e239'
+      c.lineWidth = 2
+      c.stroke()
+    }
+    if (back) dot(c, 0, 0, 215, base)
+    c.restore()
+  }
+  if (surface === 'loose') {
+    for (let y of [64, 118, 133, h - 54]) {
+      c.fillStyle = '#0002'
+      c.fillRect(0, y, w, 5)
+      c.fillStyle = '#fff4'
+      c.fillRect(0, y + 6, w, 3)
+    }
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = '#0001'
+      c.fillRect(0, i * 3, w, 1)
+      c.fillRect(0, h - i * 3, w, 1)
+    }
+  }
+  fibers(c, w, h, dark ? 18 : 22)
+  c.restore()
+}
+// Both renderers consume the same bounded RGBA buffer. Never read URLs from a design.
+export function drawLayers(
+  c: Pen,
+  surface: Surface,
+  a: Art,
+  lot: Lot,
+  form: Form,
+  back = false,
+  logoCanvas?: HTMLCanvasElement,
+) {
+  const { w, h } = size(surface),
+    cake = surface === 'cake',
+    dark = a.color !== 0,
+    { ink, base } = palettes[a.color]
+  c.save()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  const label = (t: string, y: number, size: number, color: string, spacing = 0) => {
+    c.font = size + 'px Georgia, "Songti SC",SimSun,serif'
+    c.fillStyle = color
+    c.letterSpacing = spacing + 'px'
+    c.fillText(t, w / 2, y)
+    c.letterSpacing = '0px'
+  }
+  const vertical = (
+    t: string,
+    x: number,
+    mid: number,
+    font: string,
+    size: number,
+    step: number,
+    color: string,
+  ) => {
+    c.fillStyle = color
+    c.font = size + 'px ' + font
+    Array.from(t).forEach((v, i, list) => c.fillText(v, x, mid + (i - (list.length - 1) / 2) * step))
+  }
+  if (!back) {
+    if (a.logo) {
+      const mark = logoCanvas ?? document.createElement('canvas')
+      mark.width = a.logo.w
+      mark.height = a.logo.h
+      const ctx = mark.getContext('2d')!
+      const img = ctx.createImageData(mark.width, mark.height)
+      const rgba = atob(a.logo.pixels)
+      for (let i = 0; i < rgba.length; i++) img.data[i] = rgba.charCodeAt(i)
+      ctx.putImageData(img, 0, 0)
+      const { x, y, width, height } = placement(surface, a, 'logo')
+      c.drawImage(mark, x - width / 2, y - height / 2, width, height)
+    } else label('ASSAMICA', h * (cake ? 0.147 : 0.127), 33, ink, 10)
+    printTitle(c, a, surface)
+    vertical(
+      lot.mixed ? '双茗普洱' : lot.origin + '普洱' + lot.process,
+      w / 2 - (a.layout?.horizontal ? 338 : 134),
+      h * 0.424,
+      families[1],
+      33,
+      44,
+      ink,
+    )
+    const pos = placement(surface, a, 'sign')
+    c.save()
+    c.translate(pos.x, pos.y)
+    c.scale(pos.scale, pos.scale)
+    const stampY = Array.from(a.sign.trim()).length * 20 - 32
+    vertical(a.sign.trim(), 0, -50, families[1], 30, 40, ink)
+    c.fillStyle = a.color === 2 ? '#e4bc75' : '#aa3023'
+    c.fillRect(-24, stampY, 48, 84)
+    c.strokeStyle = '#ffe8c4'
+    c.lineWidth = 1.3
+    c.strokeRect(-20, stampY + 4, 40, 76)
+    vertical('山茶', 0, stampY + 43, families[0], 34, 35, '#fff2d4')
+    c.restore()
+    c.save()
+    c.shadowColor = base
+    c.shadowBlur = 8
+    label(
+      (lot.mixed ? '双茗' : lot.year) +
+        '  ·  ' +
+        forms[form].grams +
+        ' g' +
+        (surface === 'pair' ? ' × 2' : ''),
+      h * 0.816,
+      34,
+      dark ? '#ffebc4' : '#102f26',
+      3,
+    )
+    c.restore()
+  } else {
+    label('ASSAMICA', h * 0.436, 30, ink, 7)
+    label(lot.mixed ? '双茗普洱' : lot.origin + ' · 普洱' + lot.process, h * 0.5, 34, ink)
+    label(
+      (lot.mixed ? '双茗' : lot.year) +
+        '  /  ' +
+        forms[form].grams +
+        ' g' +
+        (surface === 'pair' ? ' × 2' : ''),
+      h * 0.563,
+      28,
+      ink,
+    )
+  }
+  c.restore()
+}

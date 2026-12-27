@@ -1,0 +1,518 @@
+'use client'
+import Orders from './Orders'
+import { ClipboardList } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Leaf,
+  Plus,
+  Search,
+  X,
+  PenLine,
+  Settings2,
+  Layers3,
+  LockKeyhole,
+  ArrowRight,
+} from 'lucide-react'
+import {
+  type Catalog,
+  type Lot,
+  defaultCatalog,
+  lotSchema,
+  catalogSchema,
+  money,
+  processes,
+} from '../../lib/catalog'
+
+type Fees = Catalog['fees']
+const feeNames = {
+  cake: '棉纸印刷',
+  loose: '独立袋印刷',
+  gift: '单件礼盒含内托',
+  doubleGift: '双饼礼盒含内托',
+  setup: '制版费',
+  foil: '标题烫金',
+  threshold: '折扣起点',
+  percent: '折后茶价',
+}
+const keys = Object.keys(feeNames) as (keyof Fees)[]
+const inFen = (v: string) => Math.round(Number(v) * 100)
+const range = (s: string) => s.split(' ')[0].split('–')
+function fresh(): Lot {
+  return {
+    ...defaultCatalog.lots[0],
+    id: 'LOT-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+    origin: '',
+    year: new Date().getFullYear(),
+    cake: 0,
+    loose: 0,
+  }
+}
+function FormField({
+  label,
+  name,
+  value,
+  min = 0,
+  max = 100000,
+  decimal = false,
+}: {
+  label: string
+  name: string
+  value: number | string
+  min?: number
+  max?: number
+  decimal?: boolean
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        name={name}
+        type="number"
+        required
+        min={min}
+        max={max}
+        step={decimal ? '0.01' : '1'}
+        defaultValue={value}
+      />
+    </label>
+  )
+}
+function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
+  const [err, setError] = useState('')
+  const [low, high] = range(row.altitude),
+    [young, old] = range(row.age)
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget),
+          v = (k: string) => String(data.get(k)).trim()
+        const result = lotSchema.safeParse({
+          ...row,
+          origin: v('origin'),
+          process: v('process'),
+          year: Number(v('year')),
+          cake: inFen(v('cake')),
+          loose: inFen(v('loose')),
+          altitude: v('low') + '–' + v('high') + ' m',
+          age: v('young') + '–' + v('old') + ' 年',
+        })
+        if (!result.success) {
+          setError('请检查产地、年份和价格，区间下限不能超过上限。')
+          return
+        }
+        onSave(result.data)
+      }}
+    >
+      <p className="sub">{row.id}</p>
+      <div className="fields">
+        <label>
+          产地
+          <input name="origin" required maxLength={6} defaultValue={row.origin} placeholder="如易武" />
+        </label>
+        <label>
+          工艺
+          <select name="process" defaultValue={row.process}>
+            {processes.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <FormField
+          name="year"
+          label="原料年份"
+          min={1900}
+          max={new Date().getFullYear()}
+          value={row.year}
+        />
+        <div />
+        <FormField name="low" label="最低海拔（米）" value={low} max={9000} />
+        <FormField name="high" label="最高海拔（米）" value={high} max={9000} />
+        <FormField name="young" label="最小树龄（年）" value={young} max={5000} />
+        <FormField name="old" label="最大树龄（年）" value={old} max={5000} />
+        <FormField name="cake" label="饼茶单价（元 / 357 g）" min={0.01} value={row.cake / 100} decimal />
+        <FormField name="loose" label="散茶单价（元 / 100 g）" min={0.01} value={row.loose / 100} decimal />
+      </div>
+      {err && <p role="alert">{err}</p>}
+      <button className="primary">
+        <Check />
+        保存到草稿
+      </button>
+    </form>
+  )
+}
+function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
+  return (
+    <form
+      className="pricing"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        const next = { ...fees }
+        for (const k of keys) {
+          const value = String(data.get(k))
+          next[k] = k === 'threshold' || k === 'percent' ? Number(value) : inFen(value)
+        }
+        save(next)
+      }}
+    >
+      <h3>包装与工艺</h3>
+      <p className="sub">
+        每个启用的定制面收一次制版费。烫金按实际印次计费，双饼装每套含两张棉纸和一个盒盖。
+      </p>
+      <div className="fields">
+        {keys
+          .filter((k) => k !== 'threshold' && k !== 'percent')
+          .map((k) => (
+            <FormField
+              key={k}
+              name={k}
+              label={
+                feeNames[k] +
+                (k === 'setup' ? '（元 / 面）' : k === 'foil' ? '（元 / 印次）' : '（元 / 件）')
+              }
+              value={fees[k] / 100}
+              decimal
+            />
+          ))}
+      </div>
+      <h3>批量折扣</h3>
+      <p className="sub">只对茶叶单价打折。例如填入 95，满指定套数时茶价按 95% 计。</p>
+      <div className="fields">
+        <FormField label="折扣起点（套）" name="threshold" value={fees.threshold} min={10} max={500} />
+        <FormField label="折后茶价（%）" name="percent" value={fees.percent} min={1} max={100} />
+      </div>
+      <button className="primary">
+        <Check />
+        保存费用到草稿
+      </button>
+    </form>
+  )
+}
+export default function Admin() {
+  const [base, setBase] = useState<Catalog | null>(null),
+    [book, setBook] = useState<Catalog | null>(null)
+  const [filter, select] = useState('全部状态'),
+    [query, search] = useState('')
+  const [error, fail] = useState(''),
+    [message, note] = useState(''),
+    [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<'key' | 'local' | 'login' | 'loading'>('loading')
+  const [tab, switchTab] = useState(0),
+    [edit, change] = useState<Lot | 'publish' | 'reset' | null>(null)
+  const key = useRef(''),
+    dlg = useRef<HTMLDialogElement>(null)
+  async function request(next?: Catalog) {
+    setBusy(true)
+    fail('')
+    note('')
+    try {
+      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/admin/catalog', {
+        method: next ? 'PUT' : 'GET',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(key.current ? { Authorization: 'Bearer ' + key.current } : {}),
+        },
+        body: next ? JSON.stringify(next) : undefined,
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (!next) setMode('login')
+        if (next || res.status !== 401 || key.current) fail(data.error || '目录读取失败。')
+        return
+      }
+      if (!next) setMode(data.local ? 'local' : 'key')
+      setBook(data.book)
+      setBase(data.book)
+      if (next) {
+        change(null)
+        note('发布成功，选配器已使用 ' + data.book.edition + ' 版目录。')
+      }
+    } catch {
+      fail('连接失败，请重试。')
+      if (!next) setMode('login')
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    request()
+  }, [])
+  useEffect(() => {
+    if (edit) dlg.current?.showModal()
+    else dlg.current?.close()
+  }, [edit])
+  const dirty = JSON.stringify(base) !== JSON.stringify(book)
+  useEffect(() => {
+    if (!dirty) return
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  const top = (
+    <div className="factoryBar">
+      <div className="wordmark">
+        <Leaf /> ASSAMICA <span>厂家工作台</span>
+      </div>
+      <a href={process.env.NEXT_PUBLIC_BASE_PATH || '/'} target="_blank" rel="noreferrer">
+        查看选配器 <ArrowUpRight />
+      </a>
+    </div>
+  )
+  if (!book || !base)
+    return (
+      <div className="factory">
+        {top}
+        <form
+          className="login"
+          onSubmit={(e) => {
+            e.preventDefault()
+            key.current = String(new FormData(e.currentTarget).get('key'))
+            request()
+          }}
+        >
+          {mode === 'loading' ? (
+            <p>正在读取目录…</p>
+          ) : (
+            <>
+              <LockKeyhole />
+              <h2>厂家登录</h2>
+              <label>
+                管理密钥
+                <input autoComplete="current-password" type="password" name="key" required />
+              </label>
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy}>
+                进入后台 <ArrowRight />
+              </button>
+            </>
+          )}
+        </form>
+      </div>
+    )
+  const { lots, fees } = book
+  const listed = lots.filter((l) => l.enabled).length
+  const rows = lots.filter(
+    (l) =>
+      (filter === '全部状态' || l.enabled === (filter === '在售')) &&
+      [l.origin, l.process, l.id, l.year].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  const changes = lots.filter(
+    (l) => JSON.stringify(l) !== JSON.stringify(base.lots.find((prev) => prev.id === l.id)),
+  )
+  const costs = keys.filter((k) => fees[k] !== base.fees[k])
+  function stage(next: Catalog) {
+    if (!catalogSchema.safeParse(next).success) {
+      fail('在售批次的产地、年份、工艺、海拔和树龄组合不能重复。请修改后再保存。')
+      return
+    }
+    setBook(next)
+    fail('')
+    change(null)
+    note('草稿已更新。发布后才会影响客户报价。')
+  }
+  function upsert(row: Lot) {
+    const exists = lots.some((l) => l.id === row.id)
+    stage({ ...book!, lots: exists ? lots.map((l) => (l.id === row.id ? row : l)) : [row, ...lots] })
+    if (!exists) {
+      search('')
+      select('全部状态')
+    }
+  }
+  function open(state: typeof edit) {
+    fail('')
+    note('')
+    change(state)
+  }
+  const notices = (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
+    </>
+  )
+  return (
+    <div className="factory">
+      {top}
+      <div className="factoryBody">
+        <div className="headRow">
+          <div>
+            <h1>{tab === 2 ? '采购订单' : '商品与价格'}</h1>
+            <p className="sub">
+              {mode === 'local' ? '本机开发模式' : '厂家管理'} · 当前版本 {base.edition} · 在售 {listed} /{' '}
+              {lots.length} 个批次
+            </p>
+          </div>
+          <div className="btns" hidden={tab === 2}>
+            {dirty && <button onClick={() => open('reset')}>放弃草稿</button>}
+            <button className="primary" disabled={!dirty} onClick={() => open('publish')}>
+              发布更改{dirty ? '（' + (changes.length + costs.length) + '）' : ''}
+            </button>
+          </div>
+        </div>
+        <div className="factoryTabs">
+          {['商品批次', '费用规则', '采购订单'].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={tab === i}
+              onClick={() => {
+                switchTab(i)
+                note('')
+                fail('')
+              }}
+            >
+              {i === 2 ? <ClipboardList /> : i ? <Settings2 /> : <Layers3 />}
+              {label}
+            </button>
+          ))}
+        </div>
+        {!edit && notices}
+        {tab === 2 && <Orders token={key.current} />}
+        <div hidden={tab !== 0}>
+          <div className="toolbar">
+            <label className="search">
+              <Search />
+              <input
+                aria-label="搜索批次"
+                placeholder="搜索产地、年份或批次编号"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <label className="filter">
+              <select aria-label="筛选状态" value={filter} onChange={(e) => select(e.target.value)}>
+                <option>全部状态</option>
+                <option>在售</option>
+                <option>已下架</option>
+              </select>
+              <ChevronDown />
+            </label>
+            <button className="secondary" onClick={() => open(fresh())}>
+              <Plus />
+              新增批次
+            </button>
+          </div>
+          <div className="scrollTable">
+            <table>
+              <thead>
+                <tr>
+                  {['批次 / 产地', '工艺', '海拔', '树龄', '饼茶 / 饼', '散茶 / 袋', '状态', '操作'].map(
+                    (t) => (
+                      <th key={t}>{t}</th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      <strong>
+                        {l.origin} · {l.year}
+                      </strong>
+                      {changes.includes(l) && <em>草稿</em>}
+                      <small>{l.id}</small>
+                    </td>
+                    <td>{l.process}</td>
+                    <td>{l.altitude}</td>
+                    <td>{l.age}</td>
+                    <td>{money(l.cake)}</td>
+                    <td>{money(l.loose)}</td>
+                    <td>
+                      <span className={l.enabled ? 'sale' : 'sale off'}>
+                        {l.enabled ? '在售' : '已下架'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="btns">
+                        <button onClick={() => open(l)}>
+                          <PenLine />
+                          编辑
+                        </button>
+                        <button onClick={() => upsert({ ...l, enabled: !l.enabled })}>
+                          {l.enabled ? '下架' : '上架'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!rows.length && <p className="nothing">没有匹配的批次</p>}
+          </div>
+        </div>
+        <div hidden={tab !== 1}>
+          <PriceForm
+            key={base.edition + JSON.stringify(fees)}
+            fees={fees}
+            save={(next) => stage({ ...book, fees: next })}
+          />
+        </div>
+      </div>
+      <dialog
+        ref={dlg}
+        onCancel={(e) => {
+          e.preventDefault()
+          if (!busy) open(null)
+        }}
+      >
+        <div className="headRow">
+          <h2>
+            {edit === 'publish'
+              ? '核对发布内容'
+              : edit === 'reset'
+                ? '放弃未发布的更改？'
+                : lots.some((l) => l.id === edit?.id)
+                  ? '编辑批次'
+                  : '新增批次'}
+          </h2>
+          <button aria-label="关闭" disabled={busy} onClick={() => open(null)}>
+            <X />
+          </button>
+        </div>
+        {edit === 'publish' ? (
+          <>
+            <p className="sub">本次更改会同步到选配器，已保存的采购单保留原价。</p>
+            {!listed && <p role="alert">全部茶品将下架，客户将无法选购。</p>}
+            <div className="review">
+              {changes.map((l) => (
+                <p key={l.id}>
+                  {l.id} · {l.origin} {l.year} {l.process}　{money(l.cake)} / {money(l.loose)}　
+                  {l.enabled ? '在售' : '下架'}
+                </p>
+              ))}
+              {costs.map((k) => (
+                <p key={k}>
+                  {feeNames[k]}　
+                  {k === 'threshold' ? fees[k] + ' 套' : k === 'percent' ? fees[k] + '%' : money(fees[k])}
+                </p>
+              ))}
+            </div>
+            <button className="primary" disabled={busy} onClick={() => request(book)}>
+              {busy ? '发布中…' : '确认发布'}
+            </button>
+          </>
+        ) : edit === 'reset' ? (
+          <button
+            className="primary"
+            onClick={() => {
+              setBook(base)
+              open(null)
+            }}
+          >
+            确认放弃
+          </button>
+        ) : (
+          edit && <BatchForm key={edit.id} row={edit} onSave={upsert} />
+        )}
+        {edit && notices}
+      </dialog>
+    </div>
+  )
+}

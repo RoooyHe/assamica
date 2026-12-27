@@ -1,0 +1,41 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { catalogSchema, defaultCatalog, type Catalog } from '../lib/catalog.ts'
+
+export function initCatalog(db: DatabaseSync) {
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS catalogs (revision INTEGER PRIMARY KEY, snapshot TEXT NOT NULL, created INTEGER NOT NULL)',
+  )
+  db.prepare('INSERT OR IGNORE INTO catalogs VALUES(1,?,?)').run(JSON.stringify(defaultCatalog), Date.now())
+}
+export function current(db: DatabaseSync): Catalog {
+  const row = db.prepare('SELECT snapshot FROM catalogs ORDER BY revision DESC LIMIT 1').get()!
+  const book: Catalog = JSON.parse(String(row.snapshot))
+  // Preserve existing price books created before the twin box was introduced.
+  book.fees.doubleGift ??= defaultCatalog.fees.doubleGift
+  return book
+}
+export function publish(db: DatabaseSync, input: unknown) {
+  const parsed = catalogSchema.safeParse(input)
+  if (!parsed.success) return { code: 422, error: '请检查价格、区间和批次编号，避免重复的在售规格。' }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const old = current(db)
+    if (old.edition !== parsed.data.edition) {
+      db.exec('ROLLBACK')
+      return { code: 409, error: '目录已被更新，请刷新后台后重新编辑。' }
+    }
+    const nextIds = new Set(parsed.data.lots.map((l) => l.id))
+    if (old.lots.some((l) => !nextIds.has(l.id))) {
+      db.exec('ROLLBACK')
+      return { code: 422, error: '历史批次需保留，可选择下架。' }
+    }
+    const revision = Number(db.prepare('SELECT max(revision) as rev FROM catalogs').get()!.rev) + 1
+    const book = { ...parsed.data, edition: 'v' + revision }
+    db.prepare('INSERT INTO catalogs VALUES(?,?,?)').run(revision, JSON.stringify(book), Date.now())
+    db.exec('COMMIT')
+    return { code: 200, book }
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}

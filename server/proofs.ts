@@ -1,0 +1,67 @@
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
+import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import nodemailer from 'nodemailer'
+import { drawArt, size, type Surface } from '../lib/artwork.ts'
+import { printLot, type Config, type Art, type Lot } from '../lib/catalog.ts'
+
+const face = 'Ma Shan Zheng'
+if (!GlobalFonts.has(face))
+  GlobalFonts.registerFromPath(
+    join(
+      process.cwd(),
+      'node_modules/@fontsource/ma-shan-zheng/files/ma-shan-zheng-chinese-simplified-400-normal.woff2',
+    ),
+    face,
+  )
+
+export function renderProofs(config: Config, lot: Lot) {
+  function sheet(kind: Surface, art: Art) {
+    const { w, h } = size(kind)
+    const canvas = createCanvas(w, h)
+    const ctx = canvas.getContext('2d')
+    const mark = art.logo ? createCanvas(art.logo.w, art.logo.h) : undefined
+    drawArt(
+      ctx as unknown as CanvasRenderingContext2D,
+      kind,
+      art,
+      printLot(lot, config),
+      config.form,
+      false,
+      mark as unknown as HTMLCanvasElement | undefined,
+    )
+    if (kind === 'cake') {
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.rect(0, 0, w, h)
+      ctx.arc(600, 600, 588, 0, 2 * Math.PI)
+      ctx.fill('evenodd')
+    }
+    return canvas.toBuffer('image/jpeg', 90)
+  }
+  return {
+    inner: sheet(config.form, config.inner),
+    box: config.gift ? sheet(config.pair ? 'pair' : 'box', config.gift) : null,
+  }
+}
+export function message(db: DatabaseSync, id: string) {
+  const row = db
+    .prepare('SELECT body,innerArt,boxArt FROM mail LEFT JOIN proofs USING(id) WHERE id=?')
+    .get(id)!
+  const attachments = ['innerArt', 'boxArt'].flatMap((key, i) => {
+    const img = row[key]
+    return img instanceof Uint8Array
+      ? [{ filename: id + (i ? '-box.jpg' : '-inner.jpg'), content: Buffer.from(img) }]
+      : []
+  })
+  return {
+    subject: '【定制采购】' + id + ' · 请确认',
+    text: String(row.body) + (attachments.length ? '\n\n附件为效果校样，印刷前需复核。' : ''),
+    attachments,
+  }
+}
+export async function draftMail(db: DatabaseSync, id: string) {
+  const stream = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' })
+  const result = await stream.sendMail({ ...message(db, id), headers: { 'X-Unsent': '1' } })
+  return result.message.toString('base64')
+}

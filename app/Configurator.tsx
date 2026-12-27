@@ -1,0 +1,913 @@
+'use client'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowLeft,
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+  X,
+  Trash2,
+  Mail,
+  Copy,
+  Info,
+  MapPin,
+  CalendarDays,
+  Mountain,
+  TreePine,
+} from 'lucide-react'
+import {
+  type Art,
+  type Contact,
+  type Draft,
+  type Form,
+  type Lot,
+  active,
+  printLot,
+  configSchema,
+  contactSchema,
+  describe,
+  fonts,
+  forms,
+  type Catalog,
+  initial,
+  letter,
+  money,
+  palettes,
+  patterns,
+  quote,
+} from '../lib/catalog'
+import type { View } from '../lib/scene'
+import Preview from './Preview'
+import ArtEditor from './ArtEditor'
+import type { Surface } from '../lib/placement'
+import './editor.css'
+
+const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
+const storageKey = 'assamica:designs:v1'
+type Saved = { draft: Draft; time: string }
+type Receipt = { id: string; status: string; draft?: string }
+const blank = { name: '', address: '', date: '', note: '' }
+
+function Brand() {
+  return (
+    <div className="brand">
+      <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+        <circle cx="21" cy="21" r="19" />
+        <path d="M3 26 15 13 33 35M5 30l10-11 15 19M10 34l5-8 10 13M20 19l7-9 13 16M22 23l5-6 11 14M26 27l1-3 8 10" />
+      </svg>
+      ASSAMICA
+    </div>
+  )
+}
+function PackIcon({ cake }: { cake: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 72 60"
+      className="pack-icon"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.45"
+      aria-hidden
+    >
+      {cake ? (
+        <g transform="rotate(-15 36 30)">
+          <path d="M8 27v7c0 10 11 16 28 16s28-6 28-16v-7" fill="#e9dfc9" />
+          <ellipse cx="36" cy="26" rx="28" ry="16" fill="#faf6ec" />
+          <ellipse cx="36" cy="26" rx="23" ry="12.7" strokeWidth=".9" />
+          {Array.from({ length: 34 }, (_, i) => {
+            const a = (i * Math.PI) / 17
+            return (
+              <path
+                strokeWidth=".72"
+                key={i}
+                d={`M${(36 + 24 * Math.cos(a)).toFixed(2)} ${(26 + 13.4 * Math.sin(a)).toFixed(2)}l${(3.8 * Math.cos(a + 0.35)).toFixed(2)} ${(2.6 * Math.sin(a + 0.35)).toFixed(2)}`}
+              />
+            )
+          })}
+          <path d="m24 30 8-7 8 7m-5-5 4-5 9 10M29 32h15" strokeWidth="1.2" />
+        </g>
+      ) : (
+        <g>
+          <path d="M17 6h36l2 20 4 26q-19 5-46 0l4-28z" fill="#f5efdf" />
+          <path d="M17 12h36m-36 4h36M14 49q18 3 44 0M49 17l4 32" strokeWidth="1" />
+          <circle cx="33" cy="32" r="11" fill="#fffcf4" />
+          <path d="M24 35l7-7 8 8m-6-6 3-3 6 7M28 38h10" />
+        </g>
+      )}
+    </svg>
+  )
+}
+function Select({
+  label,
+  values,
+  value,
+  onChange,
+  icon,
+}: {
+  label: string
+  values: string[]
+  value: string
+  onChange: (v: string) => void
+  icon?: React.ReactNode
+}) {
+  return (
+    <label className="field">
+      {label}
+      <span className="select">
+        {icon}
+        <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+          {values.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        <ChevronDown />
+      </span>
+    </label>
+  )
+}
+function Choices({
+  items,
+  selected,
+  onPick,
+}: {
+  items: string[]
+  selected: number
+  onPick: (i: number) => void
+}) {
+  return (
+    <div className="choices">
+      {items.map((t, i) => (
+        <button key={t} aria-pressed={selected === i} onClick={() => onPick(i)}>
+          {t}
+        </button>
+      ))}
+    </div>
+  )
+}
+function Editor({
+  art,
+  change,
+  fee,
+  surface,
+  form,
+  lot,
+}: {
+  surface: Surface
+  form: Form
+  lot: Lot
+  fee: number
+  art: Art
+  change: (part: Partial<Art>) => void
+}) {
+  return (
+    <>
+      <ArtEditor art={art} change={change} surface={surface} lot={lot} form={form} />
+      <div className="field">
+        包装配色
+        <div className="colors">
+          {palettes.map((p, i) => (
+            <button key={i} aria-pressed={i === art.color} onClick={() => change({ color: i })}>
+              <i style={{ background: p.base, color: p.ink }}>{art.color === i && <Check />}</i>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="two">
+        <Select
+          label="图案"
+          values={patterns}
+          value={patterns[art.pattern]}
+          onChange={(v) => change({ pattern: patterns.indexOf(v) })}
+        />
+        <Select
+          label="标题字体"
+          values={fonts}
+          value={fonts[art.font]}
+          onChange={(v) => change({ font: fonts.indexOf(v) })}
+        />
+      </div>
+      <div className="field">
+        标题工艺
+        <Choices
+          items={['彩印', '烫金 +' + money(fee) + '/次']}
+          selected={art.foil ? 1 : 0}
+          onPick={(i) => change({ foil: !!i })}
+        />
+      </div>
+      <label className="field">
+        标题
+        <div className="input">
+          <input
+            placeholder="请输入标题"
+            value={art.title}
+            maxLength={6}
+            onChange={(e) => change({ title: e.target.value })}
+          />
+          <small>{art.title.length}/6</small>
+        </div>
+      </label>
+      <label className="field">
+        落款
+        <div className="input">
+          <input
+            placeholder="选填"
+            value={art.sign}
+            maxLength={8}
+            onChange={(e) => change({ sign: e.target.value })}
+          />
+          <small>{art.sign.length}/8</small>
+        </div>
+      </label>
+      <p className="muted">支持中文、字母、数字、空格和间隔号「·」。印刷前请与厂家核对字体和折边。</p>
+    </>
+  )
+}
+export default function Configurator({ live, catalog }: { live: boolean; catalog: Catalog }) {
+  const [book, setBook] = useState(catalog)
+  const [latest, setLatest] = useState<Catalog | null>(null)
+  const { lots, fees } = book
+  const processes = [...new Set(lots.map((l) => l.process))]
+  const origins = [...new Set(lots.map((l) => l.origin))]
+  const years = [...new Set(lots.map((l) => l.year))].sort((a, b) => a - b)
+  const [draft, setDraft] = useState(() => initial(catalog)),
+    [step, setStep] = useState(0),
+    [view, show] = useState<View>('all')
+  const [notice, tell] = useState(''),
+    [saved, setSaved] = useState<Saved[]>([])
+  const [contact, setContact] = useState<Contact>(blank),
+    [busy, wait] = useState(false)
+  const [receipt, done] = useState<Receipt | null>(null),
+    [error, report] = useState('')
+  const [modal, setModal] = useState<'plans' | 'fees' | 'email' | null>(null)
+  const panel = useRef<HTMLDivElement>(null),
+    dialog = useRef<HTMLDialogElement>(null)
+  const intent = useRef({ key: '', body: '' })
+  const [amount, setAmount] = useState('20')
+  useEffect(() => {
+    if (notice) panel.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center' })
+  }, [notice])
+  useEffect(() => {
+    if (matchMedia('(max-width:860px)').matches) window.scrollTo(0, 0)
+  }, [step])
+  const config = useMemo(() => active(draft), [draft]),
+    { form, inner, gift, quantity } = config
+  const { pack, lot, second, total, lines, edition, units } = quote(config, book),
+    current = draft[form]
+  const [link, setLink] = useState('')
+  useEffect(() => {
+    setLink('')
+  }, [config])
+  useEffect(() => {
+    const id = location.hash.match(/^#plan=([a-f0-9-]{36})$/)?.[1]
+    if (!id) return
+    const controller = new AbortController()
+    fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/share?id=' + id, { signal: controller.signal })
+      .then((r) => r.json())
+      .then((data) => {
+        const c = configSchema.parse(data)
+        quote(c, catalog)
+        const d = initial(catalog)
+        Object.assign(d, { lot: c.lot, form: c.form, quantity: c.quantity })
+        Object.assign(d[c.form], {
+          inner: c.inner,
+          boxed: !!c.gift,
+          box: c.gift || d[c.form].box,
+          pair: !!c.pair,
+          second: c.second || '',
+        })
+        setDraft(d)
+        setAmount(String(c.quantity))
+        show(c.gift ? 'all' : 'inner')
+        tell('已载入分享方案，价格按当前目录重新计算。')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) tell('方案已失效或批次下架，当前显示默认方案。')
+      })
+    return () => controller.abort()
+  }, [catalog])
+  async function share() {
+    wait(true)
+    try {
+      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      })
+      if (!res.ok) throw Error()
+      const url = location.origin + (process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#plan=' + (await res.json()).id
+      setLink(url)
+    } catch {
+      report('分享失败，请稍后再试。')
+    } finally {
+      wait(false)
+    }
+  }
+  const correct = Number.isInteger(+amount) && +amount >= 10 && +amount <= 500
+  const details = (
+    <div className="fees">
+      {lines.map((l) => (
+        <div key={l.name}>
+          <span>
+            {l.name}
+            <small>
+              {money(l.unit)} × {l.count}
+            </small>
+          </span>
+          <b>{money(l.unit * l.count)}</b>
+        </div>
+      ))}
+    </div>
+  )
+  useEffect(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(storageKey) || '[]')
+      setSaved(data.filter((p: Saved) => configSchema.safeParse(active(p.draft)).success))
+    } catch {}
+  }, [])
+  useEffect(() => {
+    if (modal && !dialog.current?.open) dialog.current?.showModal()
+    if (!modal) dialog.current?.close()
+  }, [modal])
+  async function refresh() {
+    const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog', { cache: 'no-store' })
+    if (!response.ok) return
+    const next: Catalog = await response.json()
+    if (next.edition !== book.edition) setLatest(next)
+  }
+  useEffect(() => {
+    function focus() {
+      refresh().catch(() => {})
+    }
+    window.addEventListener('focus', focus)
+    return () => window.removeEventListener('focus', focus)
+  }, [book])
+  function acceptCatalog() {
+    if (!latest?.lots.length) {
+      refresh().catch(() => report('暂时无法检查目录，请稍后重试。'))
+      return
+    }
+    const match = latest.lots.find((l) => l.id === draft.lot)
+    if (!match || (config.second && !latest.lots.some((l) => l.id === config.second))) {
+      setDraft({ ...draft, cake: { ...draft.cake, second: '' }, lot: match?.id ?? latest.lots[0].id })
+      setStep(0)
+      tell('原批次已下架，已展示首个在售批次，请重新选茶。包装设计已保留。')
+    } else {
+      const revised = quote(config, latest).total
+      tell('目录已更新。原预估 ' + money(total) + '，当前 ' + money(revised) + '，请重新核对茶品和费用。')
+    }
+    setBook(latest)
+    setLatest(null)
+    setModal(null)
+    report('')
+  }
+  const updateMessage = latest && (
+    <div className="bookNotice">
+      <span>
+        {latest.lots.length ? '厂家已更新商品或价格，请重新核对。' : '暂无在售批次，已保留当前设计。'}
+      </span>
+      <button onClick={acceptCatalog} disabled={busy}>
+        {latest.lots.length ? '更新目录' : '重新检查'}
+      </button>
+    </div>
+  )
+  function change(part: Partial<Draft>) {
+    setDraft({ ...draft, ...part })
+    tell('')
+  }
+  function design(part: Partial<typeof current>) {
+    change({ [form]: { ...current, ...part } })
+  }
+  function updateLot(key: 'process' | 'origin' | 'year' | 'age' | 'altitude', value: string) {
+    const keys = ['process', 'origin', 'year', 'altitude', 'age'] as const
+    const score = (l: Lot) => keys.reduce((n, k, i) => n + (l[k] === lot[k] ? 1 << (4 - i) : 0), 0)
+    const match = lots.filter((l) => String(l[key]) === value).sort((a, b) => score(b) - score(a))[0]
+    if (!match) return
+    change({ lot: match.id })
+    if (keys.some((k) => k !== key && k !== 'age' && k !== 'altitude' && match[k] !== lot[k]))
+      tell('已匹配可售批次 ' + match.id + '，请核对产地、年份和工艺。')
+  }
+  function go(i: number) {
+    if (!correct) {
+      tell('采购数量需为 10 到 500 之间的整数。')
+      return
+    }
+    if (i === 3 && !configSchema.safeParse(config).success) {
+      const badInner = !configSchema.safeParse({ ...config, gift: null, pair: false, second: undefined })
+        .success
+      setStep(badInner ? 1 : 2)
+      show(badInner ? 'inner' : 'box')
+      tell('请检查标题和落款。标题不能为空，暂不支持特殊符号。')
+      return
+    }
+    tell('')
+    setStep(i)
+    show(i === 1 || !gift ? 'inner' : i === 2 ? 'box' : 'all')
+    panel.current?.scrollTo(0, 0)
+  }
+  function count(next: string) {
+    setAmount(next)
+    if (Number.isInteger(+next) && +next >= 10 && +next <= 500) change({ quantity: +next })
+  }
+  const quantityPicker = (
+    <div className="quantity">
+      <div>
+        <b>采购数量</b>
+        <p className="muted">
+          10 套起订，满 {fees.threshold} 套茶价按 {fees.percent}% 计
+        </p>
+      </div>
+      <div className="counter">
+        <button aria-label="减少数量" disabled={+amount <= 10} onClick={() => count(String(+amount - 1))}>
+          <Minus />
+        </button>
+        <input
+          aria-label="采购套数"
+          inputMode="numeric"
+          value={amount}
+          onChange={(e) => {
+            if (/^\d{0,3}$/.test(e.target.value)) count(e.target.value)
+          }}
+          onBlur={() => {
+            if (!correct) setAmount(String(quantity))
+          }}
+        />
+        <span>套</span>
+        <button aria-label="增加数量" disabled={+amount >= 500} onClick={() => count(String(+amount + 1))}>
+          <Plus />
+        </button>
+      </div>
+    </div>
+  )
+  function store(next: Saved[]) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+      setSaved(next)
+    } catch {
+      report('本地存储空间不足或不可用。请清理旧方案后重试。')
+    }
+  }
+  function check() {
+    if (!correct || !contactSchema.safeParse(contact).success) {
+      tell('请填写联系人及有效的手机号或邮箱。')
+      return
+    }
+    tell('')
+    report('')
+    setModal('email')
+  }
+  async function submit() {
+    if (busy) return
+    wait(true)
+    report('')
+    const body = JSON.stringify({ config, contact, expectedFen: total, edition, confirmed: true })
+    if (intent.current.body !== body) intent.current = { key: crypto.randomUUID(), body }
+    try {
+      const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...JSON.parse(body), key: intent.current.key }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        report(data.error || '暂时无法提交，请重试。')
+        if (response.status === 409) await refresh()
+      } else done(data)
+    } catch {
+      report('网络异常，请重试，当前订单不会重复创建。')
+    } finally {
+      wait(false)
+    }
+  }
+  const field = (label: string, key: keyof Contact, placeholder: string, limit: number) => (
+    <label className="field">
+      {label}
+      <input
+        type={key === 'date' ? 'date' : 'text'}
+        value={contact[key]}
+        maxLength={limit}
+        placeholder={placeholder}
+        onChange={(e) => {
+          setContact({ ...contact, [key]: e.target.value })
+          tell('')
+        }}
+      />
+    </label>
+  )
+  return (
+    <main>
+      <header>
+        <Brand />
+        <nav aria-label="定制步骤">
+          {steps.map((t, i) => (
+            <button key={t} aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
+              <span>{i < step ? <Check /> : i + 1}</span>
+              {t}
+            </button>
+          ))}
+        </nav>
+        <button
+          className="plans"
+          onClick={() => {
+            report('')
+            setModal('plans')
+          }}
+        >
+          <Bookmark />
+          我的方案{saved.length > 0 && <sup>{saved.length}</sup>}
+        </button>
+      </header>
+      <div className="workspace">
+        <Preview lot={printLot(lot, config)} config={config} view={view} show={show} />
+        <div className="panel" ref={panel}>
+          <div className="content">
+            <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
+            {!modal && updateMessage}
+            {step === 0 && (
+              <>
+                <div className="field">
+                  茶叶形态
+                  <div className="forms">
+                    {(['cake', 'loose'] as Form[]).map((f) => (
+                      <button
+                        key={f}
+                        aria-pressed={form === f}
+                        onClick={() => {
+                          change({ form: f })
+                          show(draft[f].boxed ? 'all' : 'inner')
+                        }}
+                      >
+                        <PackIcon cake={f === 'cake'} />
+                        <span>
+                          {forms[f].name}
+                          <small>
+                            {forms[f].grams} g / {forms[f].unit}
+                          </small>
+                        </span>
+                        {form === f && (
+                          <i>
+                            <Check />
+                          </i>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  制作工艺
+                  <Choices
+                    items={processes}
+                    selected={processes.indexOf(lot.process)}
+                    onPick={(i) => updateLot('process', processes[i])}
+                  />
+                </div>
+                <div className="two">
+                  <Select
+                    label="产地"
+                    icon={<MapPin />}
+                    values={origins}
+                    value={lot.origin}
+                    onChange={(v) => updateLot('origin', v)}
+                  />
+                  <Select
+                    label="原料年份"
+                    icon={<CalendarDays />}
+                    values={years.map((y) => y + ' 年')}
+                    value={lot.year + ' 年'}
+                    onChange={(v) => updateLot('year', v.split(' ')[0])}
+                  />
+                  <Select
+                    label="海拔"
+                    icon={<Mountain />}
+                    values={[...new Set(lots.map((l) => l.altitude))]}
+                    value={lot.altitude}
+                    onChange={(v) => updateLot('altitude', v)}
+                  />
+                  <Select
+                    label="树龄"
+                    icon={<TreePine />}
+                    values={[...new Set(lots.map((l) => l.age))]}
+                    value={lot.age}
+                    onChange={(v) => updateLot('age', v)}
+                  />
+                </div>
+                <div className="muted linked">
+                  <Info />
+                  {lot.id} · 海拔与树龄按在售批次联动
+                </div>
+                {quantityPicker}
+              </>
+            )}
+            {step === 1 && (
+              <Editor
+                fee={fees.foil}
+                art={inner}
+                form={form}
+                lot={printLot(lot, config)}
+                surface={form}
+                change={(p) => {
+                  design({ inner: { ...inner, ...p } })
+                  show('inner')
+                }}
+              />
+            )}
+            {step === 2 && (
+              <>
+                <div className="field">
+                  礼盒类型
+                  <Choices
+                    items={[
+                      '不配礼盒',
+                      forms[form].gift + ' +' + money(fees.gift),
+                      ...(form === 'cake' ? ['双饼礼盒 +' + money(fees.doubleGift)] : []),
+                    ]}
+                    selected={config.pair ? 2 : gift ? 1 : 0}
+                    onPick={(i) => {
+                      design({ boxed: !!i, pair: i === 2 })
+                      show(i === 2 ? 'open' : i ? 'box' : 'inner')
+                    }}
+                  />
+                </div>
+                {config.pair && (
+                  <div className="field">
+                    <label>
+                      第二饼茶品
+                      <span className="select">
+                        <select
+                          value={config.second || ''}
+                          onChange={(e) => design({ second: e.target.value })}
+                        >
+                          <option value="">
+                            与第一饼相同 · {lot.origin} {lot.year} {lot.process}
+                          </option>
+                          {lots
+                            .filter((l) => l.id !== lot.id)
+                            .map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.origin} {l.year} {l.process} · {money(l.cake)} · {l.id}
+                              </option>
+                            ))}
+                        </select>
+                        <ChevronDown />
+                      </span>
+                    </label>
+                    {second && (
+                      <small>
+                        {second.altitude} · 树龄 {second.age} · 混装需分贴批次标签
+                      </small>
+                    )}
+                    <p className="muted">
+                      每盒 2 饼，共用棉纸设计。{quantity} 套共 {units} 饼，折扣按套数计算。
+                    </p>
+                  </div>
+                )}
+                {gift ? (
+                  <>
+                    <button
+                      className="copy"
+                      onClick={() => {
+                        design({ box: { ...gift, title: inner.title, sign: inner.sign } })
+                        show('box')
+                      }}
+                    >
+                      <Copy />
+                      复制单品文案到盒盖
+                    </button>
+                    <Editor
+                      fee={fees.foil}
+                      art={gift}
+                      form={form}
+                      lot={printLot(lot, config)}
+                      surface={config.pair ? 'pair' : 'box'}
+                      change={(p) => {
+                        design({ box: { ...gift, ...p } })
+                        show('box')
+                      }}
+                    />
+                  </>
+                ) : (
+                  <p className="muted">保留{pack.pack}包装，已扣除礼盒和盒面制版费用。</p>
+                )}
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <section className="summary">
+                  <b>
+                    {lot.origin} · {lot.year} 年{lot.process}　{pack.grams} g / {pack.unit}
+                  </b>
+                  <p>
+                    {second && (
+                      <>
+                        第二饼 · {second.origin} {second.year} {second.process} {second.id}
+                        <br />
+                      </>
+                    )}
+                    {pack.pack}　{describe(inner)}
+                  </p>
+                  <p>
+                    {gift ? pack.gift : '礼盒'}　{gift ? describe(gift) : '无'}
+                  </p>
+                  <p>
+                    {config.pair ? '每盒 2 饼 · ' : ''}共 {units} {pack.unit}，净重 {units * pack.grams} g
+                  </p>
+                </section>
+                {quantityPicker}
+                {field('联系人', 'name', '请填写姓名', 40)}
+                {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
+                {field('期望交期（选填）', 'date', '', 10)}
+                {field('备注（选填）', 'note', '其他定制需求', 300)}
+                <p className="muted">
+                  {live
+                    ? '提交时会将以上信息发送给厂家。'
+                    : '演示模式，请使用测试信息。采购单保存在服务器，不发送邮件。'}
+                </p>
+              </>
+            )}
+            {notice && <p role="alert">{notice}</p>}
+          </div>
+        </div>
+      </div>
+      <footer>
+        <div className="bill">
+          <div className="figure">
+            <span>
+              <span className="narrow">示例</span>预估总价
+            </span>
+            <strong aria-live="polite">{latest ? '待更新' : correct ? money(total) : '—'}</strong>
+          </div>
+          <button onClick={() => setModal('fees')} disabled={!!latest}>
+            费用明细
+            <ChevronUp />
+          </button>
+          <span className="demo">示例价格 · 税运另议</span>
+        </div>
+        <div className="actions">
+          {step > 0 && (
+            <button aria-label="上一步" className="back" onClick={() => go(step - 1)}>
+              <ArrowLeft />
+            </button>
+          )}
+          <button className="primary" onClick={() => (step === 3 ? check() : go(step + 1))}>
+            {step === 3 ? (
+              '预览采购邮件'
+            ) : (
+              <>
+                下一步<span>{steps[step + 1]}</span>
+              </>
+            )}
+            <ArrowRight />
+          </button>
+        </div>
+      </footer>
+      <dialog
+        ref={dialog}
+        onCancel={(e) => {
+          if (busy || receipt) e.preventDefault()
+          else setModal(null)
+        }}
+        aria-label="方案与采购详情"
+      >
+        <div className="dialogTitle">
+          <h2>
+            {modal === 'plans'
+              ? '我的方案'
+              : modal === 'fees'
+                ? '费用明细'
+                : receipt
+                  ? '采购单已保存'
+                  : '采购邮件预览'}
+          </h2>
+          {!receipt && (
+            <button aria-label="关闭" className="icon" disabled={busy} onClick={() => setModal(null)}>
+              <X />
+            </button>
+          )}
+        </div>
+        {modal === 'plans' && (
+          <>
+            <p className="muted">
+              保存仅存本机。生成链接会将当前设计和 Logo 保存到服务器，持链接者 7
+              天内可查看，不含采购人信息。
+            </p>
+            <button
+              className="primary"
+              disabled={!configSchema.safeParse(config).success}
+              onClick={() => store([{ draft, time: new Date().toLocaleString('zh-CN') }, ...saved])}
+            >
+              <Bookmark />
+              保存当前方案
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || !configSchema.safeParse(config).success}
+              onClick={share}
+            >
+              生成分享链接
+            </button>
+            {link && (
+              <label>
+                分享链接 · 7 天有效
+                <input readOnly value={link} onFocus={(e) => e.target.select()} />
+                <button
+                  onClick={(e) => {
+                    const btn = e.currentTarget
+                    navigator.clipboard
+                      .writeText(link)
+                      .then(() => (btn.textContent = '已复制'))
+                      .catch(() => report('请手动复制链接'))
+                  }}
+                >
+                  复制链接
+                </button>
+              </label>
+            )}
+            {saved.map(({ draft: d, time }, i) => (
+              <div key={i} className="plan">
+                <button
+                  onClick={() => {
+                    const inStock =
+                      lots.some((l) => l.id === d.lot) &&
+                      (!d.cake.second || lots.some((l) => l.id === d.cake.second))
+                    setDraft(inStock ? d : { ...d, cake: { ...d.cake, second: '' }, lot: lots[0].id })
+                    setAmount(String(d.quantity))
+                    setStep(0)
+                    show(d[d.form].boxed ? 'all' : 'inner')
+                    setModal(null)
+                    tell(inStock ? '' : '原批次已下架，已恢复包装设计，请重新选茶。')
+                  }}
+                >
+                  {d[d.form].inner.title} · {active(d).pair ? '双饼礼盒' : forms[d.form].name} ×{' '}
+                  {d.quantity} 套<small>{time}　恢复方案</small>
+                </button>
+                <button
+                  aria-label="移除方案"
+                  className="icon"
+                  onClick={() => store(saved.filter((_, idx) => idx !== i))}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
+        {modal === 'fees' && (
+          <>
+            {details}
+            <h3>预估合计　{money(total)}</h3>
+            <p className="muted">
+              共 {quantity} 套，每个定制面收一次制版费。示例价，税运另议，最终以厂家确认为准。
+            </p>
+          </>
+        )}
+        {modal === 'email' &&
+          (receipt ? (
+            <>
+              <h3>{receipt.id}</h3>
+              <p>
+                {receipt.status === 'preview'
+                  ? '采购单及邮件草稿已保存在服务器，未对外发送。'
+                  : '已记录采购需求，邮件状态为 ' + receipt.status + '。'}
+              </p>
+              {receipt.draft && (
+                <a href={'data:message/rfc822;base64,' + receipt.draft} download={receipt.id + '.eml'}>
+                  下载邮件草稿与包装校样（.eml）
+                </a>
+              )}
+              <button
+                className="primary"
+                onClick={() => {
+                  setModal(null)
+                  done(null)
+                  setContact(blank)
+                  go(0)
+                  intent.current = { key: '', body: '' }
+                }}
+              >
+                返回选配
+              </button>
+            </>
+          ) : (
+            <>
+              {updateMessage}
+              <pre>{letter(config, contact, book)}</pre>
+              <p className="muted">
+                附{pack.pack}
+                {gift ? '及盒面' : ''}效果校样。
+                {live ? '确认后将向厂家提交采购需求与联系方式。' : '演示模式，仅保存采购单及邮件草稿。'}
+              </p>
+              <button className="primary" disabled={busy || !!latest} onClick={submit}>
+                <Mail />
+                {busy ? '提交中…' : live ? '发送采购单给厂家' : '确认并保存采购单'}
+              </button>
+            </>
+          ))}
+        {error && modal !== 'fees' && <p role="alert">{error}</p>}
+      </dialog>
+    </main>
+  )
+}

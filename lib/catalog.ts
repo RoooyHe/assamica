@@ -1,0 +1,373 @@
+import { z } from 'zod'
+
+export const forms = {
+  cake: { name: '饼茶', unit: '饼', grams: 357, pack: '棉纸', gift: '单饼礼盒', fee: 300 },
+  loose: { name: '散茶', unit: '袋', grams: 100, pack: '独立袋', gift: '单袋礼盒', fee: 400 },
+}
+export type Form = keyof typeof forms
+export const origins = ['易武', '勐海', '景迈']
+export const years = [2020, 2022, 2024]
+export const grades = [
+  { altitude: '1500–1700 m', age: '80–120 年' },
+  { altitude: '1300–1500 m', age: '40–60 年' },
+]
+export const processes = ['生茶', '熟茶']
+export const palettes = [
+  { name: '宣纸白', base: '#f6edda', ink: '#1e362e', foil: '#a47b40' },
+  { name: '松石绿', base: '#143e32', ink: '#f2d399', foil: '#c79f5e' },
+  { name: '朱砂红', base: '#862f24', ink: '#ffe0a5', foil: '#ce9c58' },
+  { name: '玄青黑', base: '#212d35', ink: '#f1dcbb', foil: '#c6a76e' },
+]
+export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
+export const patterns = ['远山', '云海']
+export const edition = 'demo-v1'
+
+// Each row contains the price of one cake and one pouch for this sample batch.
+const rows = [
+  [120, 39],
+  [98, 32],
+  [105, 35],
+  [90, 28],
+  [92, 31],
+  [74, 25],
+  [110, 36],
+  [89, 29],
+  [97, 32],
+  [75, 26],
+  [85, 27],
+  [64, 21],
+  [145, 48],
+  [118, 39],
+  [127, 41],
+  [94, 34],
+  [99, 35],
+  [82, 28],
+]
+export const lots = rows.flatMap(([cake, loose], i) =>
+  processes.map((process, p) => ({
+    enabled: true,
+    id: 'LOT-' + (i + 1) + (p ? 'R' : 'S'),
+    origin: origins[Math.floor(i / 6)],
+    year: years[Math.floor(i / 2) % 3],
+    process,
+    ...grades[i % 2],
+    cake: (cake + p * 8) * 100,
+    loose: (loose + p * 3) * 100,
+  })),
+)
+export type Lot = (typeof lots)[number] & { mixed?: boolean }
+export function printLot(lot: Lot, c: Config): Lot {
+  return c.second ? { ...lot, mixed: true } : lot
+}
+const fee = z.number().int().min(0).max(10000000)
+const interval = (unit: string, max: number) =>
+  z.string().refine((value) => {
+    const [low, high] = value
+      .replace(' ' + unit, '')
+      .split('–')
+      .map(Number)
+    return (
+      Number.isInteger(low) &&
+      Number.isInteger(high) &&
+      low >= 0 &&
+      high >= low &&
+      high <= max &&
+      value === low + '–' + high + ' ' + unit
+    )
+  })
+const lotId = z.string().regex(/^LOT-[A-Z0-9-]{1,36}$/)
+export const lotSchema = z
+  .object({
+    id: lotId,
+    enabled: z.boolean(),
+    origin: z
+      .string()
+      .trim()
+      .min(1)
+      .max(6)
+      .regex(/^[\p{L}·]+$/u),
+    year: z.number().int().min(1900).max(new Date().getFullYear()),
+    process: z.enum(['生茶', '熟茶']),
+    altitude: interval('m', 9000),
+    age: interval('年', 5000),
+    cake: fee.min(1),
+    loose: fee.min(1),
+  })
+  .strict()
+const feesSchema = z
+  .object({
+    cake: fee,
+    loose: fee,
+    gift: fee,
+    doubleGift: fee,
+    setup: fee,
+    foil: fee,
+    threshold: z.number().int().min(10).max(500),
+    percent: z.number().int().min(1).max(100),
+  })
+  .strict()
+export const catalogSchema = z
+  .object({ edition: z.string().max(50), lots: z.array(lotSchema).max(500), fees: feesSchema })
+  .strict()
+  .superRefine((book, ctx) => {
+    const ids = new Set(),
+      seen = new Set()
+    for (const row of book.lots) {
+      const key = [row.origin, row.process, row.year, row.altitude, row.age].join('/')
+      if (ids.has(row.id) || (row.enabled && seen.has(key)))
+        ctx.addIssue({ code: 'custom', message: '批次编号重复或在售茶品规格重复' })
+      ids.add(row.id)
+      if (row.enabled) seen.add(key)
+    }
+  })
+export type Catalog = { edition: string; lots: Lot[]; fees: z.infer<typeof feesSchema> }
+export const defaultCatalog: Catalog = {
+  edition,
+  lots,
+  fees: {
+    cake: 300,
+    loose: 400,
+    gift: 1800,
+    doubleGift: 3200,
+    setup: 8000,
+    foil: 200,
+    threshold: 100,
+    percent: 95,
+  },
+}
+export function published(book: Catalog): Catalog {
+  return { ...book, lots: book.lots.filter((l) => l.enabled) }
+}
+const choice = (list: unknown[]) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(list.length - 1)
+const transform = z
+  .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), scale: z.number().min(0.5).max(1.6) })
+  .strict()
+export const maxLogo = 320
+export const logoSchema = z
+  .object({
+    w: z.number().int().min(1).max(maxLogo),
+    h: z.number().int().min(1).max(maxLogo),
+    pixels: z
+      .string()
+      .max(550000)
+      .regex(/^[a-zA-Z0-9+/]+={0,2}$/),
+  })
+  .strict()
+  .refine(
+    ({ w, h, pixels }) =>
+      pixels.length === 4 * Math.ceil((w * h * 4) / 3) &&
+      (pixels.length * 3) / 4 - (pixels.endsWith('==') ? 2 : pixels.endsWith('=') ? 1 : 0) === w * h * 4,
+  )
+export type Logo = z.infer<typeof logoSchema>
+export type Placement = z.infer<typeof transform>
+const art = z
+  .object({
+    foil: z.boolean().optional(),
+    logo: logoSchema.optional(),
+    layout: z
+      .object({
+        title: transform.optional(),
+        sign: transform.optional(),
+        logo: transform.optional(),
+        horizontal: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+    color: choice(palettes),
+    font: choice(fonts),
+    pattern: choice(patterns),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(6)
+      .regex(/^[\p{L}\p{N} ·]+$/u),
+    sign: z
+      .string()
+      .trim()
+      .max(8)
+      .regex(/^[\p{L}\p{N} ·]*$/u),
+  })
+  .strict()
+export type Art = z.infer<typeof art>
+export const configSchema = z
+  .object({
+    form: z.enum(['cake', 'loose']),
+    lot: lotId,
+    inner: art,
+    gift: art.nullable(),
+    second: lotId.optional(),
+    pair: z.boolean().optional(),
+    quantity: z.number().int().min(10).max(500),
+  })
+  .strict()
+  .refine((c) => !c.second || !!c.pair)
+  .refine((c) => !c.pair || (c.form === 'cake' && !!c.gift))
+export type Config = z.infer<typeof configSchema>
+export const contactSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[^\r\n]+$/),
+    address: z
+      .string()
+      .trim()
+      .max(120)
+      .refine(
+        (v) =>
+          z.email().safeParse(v).success ||
+          (/^\+?[\d ()-]{7,25}$/.test(v) && v.replace(/\D/g, '').length >= 7),
+      ),
+    date: z.union([z.literal(''), z.iso.date()]),
+    note: z.string().trim().max(300),
+  })
+  .strict()
+export type Contact = z.infer<typeof contactSchema>
+export const purchaseSchema = z
+  .object({
+    config: configSchema,
+    contact: contactSchema,
+    confirmed: z.literal(true),
+    expectedFen: z.number().int().positive(),
+    edition: z.string(),
+    key: z.uuid(),
+  })
+  .strict()
+
+export function blankDesign() {
+  const inner: Art = { color: 0, font: 0, pattern: 0, title: '云山藏韵', sign: '春茶纪念' }
+  return { inner, box: { ...inner, color: 1 }, boxed: true, pair: false, second: '' }
+}
+export function initial(book: Catalog = defaultCatalog) {
+  return {
+    form: 'cake' as Form,
+    lot: book.lots[0].id,
+    quantity: 20,
+    cake: blankDesign(),
+    loose: blankDesign(),
+  }
+}
+export type Draft = ReturnType<typeof initial>
+export function active(d: Draft): Config {
+  const { form, lot, quantity } = d
+  const pair = form === 'cake' && d[form].boxed && d[form].pair
+  return {
+    form,
+    lot,
+    quantity,
+    inner: d[form].inner,
+    gift: d[form].boxed ? d[form].box : null,
+    ...(pair
+      ? { pair: true, ...(d.cake.second && d.cake.second !== lot ? { second: d.cake.second } : {}) }
+      : {}),
+  }
+}
+export function money(fen: number) {
+  return '¥' + (fen / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+}
+export function quote(c: Config, book: Catalog = defaultCatalog) {
+  const lot = book.lots.find((l) => l.id === c.lot && l.enabled)
+  if (!lot) throw new Error('批次已下架')
+  const second = c.second ? book.lots.find((l) => l.enabled && l.id === c.second) : undefined
+  if (c.second && !second) throw Error('第二饼已下架')
+  const { fees, edition } = book
+  const pack = { ...forms[c.form], gift: c.pair ? '双饼礼盒' : forms[c.form].gift, fee: fees[c.form] },
+    n = c.quantity,
+    units = n * (c.pair ? 2 : 1)
+  const price =
+    n >= fees.threshold ? Math.max(1, Math.round((lot[c.form] * fees.percent) / 100)) : lot[c.form]
+  const foilCount = (c.inner.foil ? units : 0) + (c.gift?.foil ? n : 0)
+  const lines = [
+    {
+      name: second ? '第一饼 · ' + lot.origin : pack.name + ' · ' + lot.process,
+      unit: price,
+      count: second ? n : units,
+    },
+    ...(second
+      ? [
+          {
+            name: '第二饼 · ' + second.origin,
+            unit:
+              n >= fees.threshold
+                ? Math.max(1, Math.round((second.cake * fees.percent) / 100))
+                : second.cake,
+            count: n,
+          },
+        ]
+      : []),
+    { name: pack.pack + '印刷', unit: pack.fee, count: units },
+    ...(c.gift ? [{ name: pack.gift, unit: c.pair ? fees.doubleGift : fees.gift, count: n }] : []),
+    ...(foilCount ? [{ name: '标题烫金', unit: fees.foil, count: foilCount }] : []),
+    { name: '一次性制版', unit: fees.setup, count: c.gift ? 2 : 1 },
+  ]
+  const total = lines.reduce((sum, r) => sum + r.count * r.unit, 0)
+  return { lot, second, pack, lines, total, edition, units }
+}
+export function describe(a: Art) {
+  return [
+    palettes[a.color].name,
+    patterns[a.pattern],
+    fonts[a.font],
+    a.foil ? '标题烫金' : '彩印',
+    a.logo ? '企业 Logo' : '',
+    a.layout?.horizontal ? '横排' : '',
+    '「' + a.title + '」',
+    a.sign,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+export function letter(c: Config, contact: Contact, book: Catalog = defaultCatalog) {
+  const { lot, second, pack, lines, total, units } = quote(c, book)
+  return [
+    '普洱茶定制采购需求 · ' + c.quantity + ' 套',
+    (c.pair ? '每盒 2 饼 · ' : '') +
+      '共 ' +
+      units +
+      ' ' +
+      pack.unit +
+      ' · 净重 ' +
+      units * pack.grams +
+      ' g',
+    [lot.origin, lot.year + ' 年原料', lot.process, pack.name, pack.grams + ' g / ' + pack.unit].join(
+      ' · ',
+    ),
+    '批次 ' + lot.id + '　海拔 ' + lot.altitude + '　树龄 ' + lot.age,
+    '',
+    ...(second
+      ? [
+          '第二饼 · ' +
+            second.origin +
+            ' · ' +
+            second.year +
+            ' 年原料 · ' +
+            second.process +
+            ' · ' +
+            second.id,
+          '海拔 ' + second.altitude + '　树龄 ' + second.age,
+          '两款各 ' + c.quantity + ' 饼，共用棉纸，生产时另贴批次标签。',
+          '',
+        ]
+      : []),
+    pack.pack + '　' + describe(c.inner),
+    c.gift ? pack.gift + '　' + describe(c.gift) : '不配礼盒',
+    '',
+    ...lines.map((l) => l.name + '　' + money(l.unit) + ' × ' + l.count + ' = ' + money(l.count * l.unit)),
+    '预估合计　' + money(total) + '（税运另议）',
+    '',
+    '采购人　' + contact.name,
+    '联系方式　' + contact.address,
+    '期望交期　' + (contact.date || '待商定'),
+    '备注　' + (contact.note || '无'),
+    '',
+    '请核实供量、文案、工艺、交期与最终报价，待确认后再生产。',
+  ].join('\n')
+}
