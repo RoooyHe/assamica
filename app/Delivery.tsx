@@ -8,13 +8,14 @@ import styles from './Delivery.module.css'
 
 export function useDelivery(
   config: Config | undefined,
-  contact: Pick<Contact, 'date' | 'sample'>,
+  contact: Pick<Contact, 'date' | 'sample' | 'inquiry'>,
   edition: string,
   enabled = true,
 ) {
   const body =
     enabled && config
-      ? JSON.stringify({ config: compact(config), date: contact.date, sample: !!contact.sample, edition })
+      ? JSON.stringify({ config: compact(config), date: contact.date, sample: !!contact.sample,
+          reviewDate: contact.inquiry?.reviewDate, edition })
       : ''
   const [result, setResult] = useState<{ body: string; data?: Delivery; error?: string }>()
   const [nonce, setNonce] = useState(0)

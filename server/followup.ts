@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { withTastings } from './tasting.ts'
 import { z } from 'zod'
+import { emptyPlan, planIssue, planSchema, type Plan } from '../lib/tracking.ts'
 import { originals } from './customer.ts'
 import { mailEnabled } from './orders.ts'
 import { current as catalog } from './catalog.ts'
@@ -33,6 +35,9 @@ const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待
   (SELECT decision FROM reviews WHERE id=o.id ORDER BY seq DESC LIMIT 1) AS approval,
   json_extract(o.snapshot,'$.request.contact.name') AS name,
   json_extract(o.snapshot,'$.estimate.lot.origin') AS origin,
+  json_extract(o.snapshot,'$.estimate.lot.region') AS region,
+  json_extract(o.snapshot,'$.estimate.lot.village') AS village,
+  json_extract(o.snapshot,'$.estimate.lot.species') AS species,
   json_extract(o.snapshot,'$.estimate.lot.id') AS lot,
   json_extract(o.snapshot,'$.estimate.lot.year') AS year,
   json_extract(o.snapshot,'$.estimate.lot.process') AS process,
@@ -42,8 +47,27 @@ const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待
   json_extract(o.snapshot,'$.request.config.quantity') AS quantity,
   coalesce(json_extract(o.snapshot,'$.estimate.units'),json_extract(o.snapshot,'$.estimate.lines[0].count')) AS units,
   CASE WHEN json_extract(o.snapshot,'$.request.config.gift') IS NULL THEN '无盒' ELSE json_extract(o.snapshot,'$.estimate.pack.gift') END AS pack,
-  json_extract(o.snapshot,'$.estimate.total') AS total
-  FROM orders o JOIN orderBalances b ON b.id=o.id JOIN invoiceTotals i ON i.id=o.id JOIN mail m ON m.id=o.id LEFT JOIN finishedGoods g ON g.id=o.id LEFT JOIN serviceTotals t ON t.id=o.id LEFT JOIN followup f ON f.id=o.id AND f.revision=(SELECT MAX(revision) FROM followup WHERE id=o.id))`
+  json_extract(o.snapshot,'$.request.contact.inquiry.mode') AS inquiryMode,
+  coalesce(json_extract(o.snapshot,'$.request.contact.date'),'') AS arrival,
+  json_extract(o.snapshot,'$.request.contact.sample') AS sample,
+  json_extract(o.snapshot,'$.request.contact.inquiry.sampleKind') AS sampleKind,
+  json_extract(o.snapshot,'$.request.contact.inquiry.brand') AS brand,
+  json_extract(p.plan,'$.owner') AS owner,
+  json_extract(p.plan,'$.action') AS nextAction,
+  nullif(json_extract(p.plan,'$.nextDate'),'') AS nextDate,
+  coalesce(json_extract(p.plan,'$.reviewDate'),json_extract(o.snapshot,'$.request.contact.inquiry.reviewDate')) AS reviewDate,
+  coalesce(json_extract(p.plan,'$.supply'),'待核实') AS supplyStatus,
+  CASE WHEN json_extract(o.snapshot,'$.request.contact.inquiry.mode')='开发新茶款'
+    THEN 0 ELSE json_extract(o.snapshot,'$.estimate.total') END AS total
+  FROM orders o JOIN orderBalances b ON b.id=o.id JOIN invoiceTotals i ON i.id=o.id JOIN mail m ON m.id=o.id
+  LEFT JOIN inquiryPlans p ON p.id=o.id AND p.revision=(SELECT MAX(revision) FROM inquiryPlans WHERE id=o.id)
+  LEFT JOIN finishedGoods g ON g.id=o.id LEFT JOIN serviceTotals t ON t.id=o.id LEFT JOIN followup f ON f.id=o.id AND f.revision=(SELECT MAX(revision) FROM followup WHERE id=o.id))`
+const openInquiry = "state NOT IN ('已关闭','已取消','已完工')"
+const reminderConditions = new Map([
+  ['逾期跟进', openInquiry + " AND nextDate<date('now','+8 hours')"],
+  ['今日跟进', openInquiry + " AND nextDate=date('now','+8 hours')"],
+  ['未排跟进', "state IN ('待跟进','跟进中') AND nextDate IS NULL"],
+])
 const invoiceConditions = new Map([
   ['开票待审', 'invoiceReview>0'],
   ['待开票', 'invoiceReady>0'],
@@ -113,8 +137,8 @@ export function summaries(db: DatabaseSync, query = '', state = '', page = 1, so
     `, scoped AS (SELECT * FROM list ${scope === 'demo' ? "WHERE status='preview'" : scope === 'live' ? "WHERE status<>'preview'" : ''})`
   const filter = ` FROM scoped AS list WHERE (?='' OR state=? OR (state<>'已关闭' AND freight=?) OR (?='待审核' AND pending>0)
      OR (?='处理中' AND ongoing>0) OR (?='已结束' AND pending+ongoing=0) OR paymentState=? OR (?='凭证待核' AND verifying>0)
-     OR (${invoiceConditions.get(state) ?? '0'}))
-     AND (instr(lower(id||' '||name||' '||origin||' '||lot),lower(?))>0 OR EXISTS(SELECT 1 FROM shipments s WHERE s.id=list.id AND instr(lower(s.waybill),lower(?))>0)
+     OR (${invoiceConditions.get(state) ?? reminderConditions.get(state) ?? '0'}))
+     AND (instr(lower(id||' '||name||' '||origin||' '||lot||' '||coalesce(owner,'')),lower(?))>0 OR EXISTS(SELECT 1 FROM shipments s WHERE s.id=list.id AND instr(lower(s.waybill),lower(?))>0)
       OR EXISTS(SELECT 1 FROM services c WHERE c.id=list.id AND instr(lower(c.tracking),lower(?))>0)
       OR EXISTS(SELECT 1 FROM invoiceFiles i WHERE i.id=list.id AND instr(lower(i.number),lower(?))>0)
       OR EXISTS(SELECT 1 FROM vouchers v WHERE v.id=list.id AND instr(lower(v.reference),lower(?))>0)
@@ -132,7 +156,14 @@ export function summaries(db: DatabaseSync, query = '', state = '', page = 1, so
     )
     .get(...args) as unknown as OrderPage['finance'] & { total: number }
   const rows = db
-    .prepare(scoped + ' SELECT *' + filter + ' ORDER BY created DESC,id DESC LIMIT 20 OFFSET ?')
+    .prepare(
+      scoped +
+        ' SELECT *' +
+        filter +
+        ' ORDER BY ' +
+        (reminderConditions.has(state) ? 'nextDate ASC,created ASC' : 'created DESC') +
+        ',id DESC LIMIT 20 OFFSET ?',
+    )
     .all(...args, (page - 1) * 20) as unknown as Summary[]
   const counts = db
     .prepare(
@@ -144,6 +175,17 @@ export function summaries(db: DatabaseSync, query = '', state = '', page = 1, so
     total,
     rows,
     finance: { ...finance, source: scope },
+    reminders: db
+      .prepare(
+        scoped +
+          ' SELECT ' +
+          Array.from(
+            reminderConditions,
+            ([label, condition]) => 'count(*) FILTER(WHERE ' + condition + ') AS ' + label,
+          ).join(',') +
+          ' FROM scoped',
+      )
+      .get() as Record<string, number>,
     invoiceCounts: db
       .prepare(
         scoped +
@@ -169,15 +211,22 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
   if (!entry) return null
   const row = db
     .prepare(
-      `SELECT m.body,innerArt,boxArt,secondArt,json_extract(o.snapshot,'$.estimate.edition') AS edition FROM orders o JOIN mail m USING(id) LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE o.id=?`,
+      `SELECT m.body,innerArt,boxArt,secondArt,json_extract(o.snapshot,'$.sheet') AS sheet,
+      json_extract(o.snapshot,'$.estimate.edition') AS edition FROM orders o JOIN mail m USING(id) LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE o.id=?`,
     )
     .get(id)!
   const images = [row.innerArt, row.boxArt, row.secondArt].flatMap((img) =>
     img instanceof Uint8Array ? ['data:image/jpeg;base64,' + Buffer.from(img).toString('base64')] : [],
   )
-  const history = db
-    .prepare('SELECT revision,state,memo,updated FROM followup WHERE id=? ORDER BY revision DESC')
-    .all(id) as unknown as Log[]
+  const history: Log[] = db
+    .prepare(
+      'SELECT revision,state,memo,updated,plan FROM followup LEFT JOIN inquiryPlans USING(id,revision) WHERE id=? ORDER BY revision DESC',
+    )
+    .all(id)
+    .map(({ plan, ...r }) => ({
+      ...(r as unknown as Log),
+      ...(plan ? { plan: JSON.parse(String(plan)) } : {}),
+    }))
   const reviews = db
     .prepare('SELECT seq,sample,decision,reason,created,status FROM reviews WHERE id=? ORDER BY seq DESC')
     .all(id) as unknown as Review[]
@@ -197,7 +246,9 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
     invoices: invoiceBook(db, id),
     billing: account(db, id, true),
     services: cases(db, id, true),
-    costs: plan ? costReport(db, id, plan, entry.total, work?.completed === entry.quantity, materials) : null,
+    costs: plan
+      ? costReport(db, id, plan, entry.total, work?.completed === entry.quantity, materials)
+      : null,
     materials,
     work,
     locked: !!lock,
@@ -211,6 +262,8 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
     reviews,
     history,
     body: String(row.body),
+    plan: history.find((r) => r.plan)?.plan ?? emptyPlan(entry.reviewDate ?? ''),
+    ...withTastings(db, id, row.sheet ? JSON.parse(String(row.sheet)) : null),
     images,
     edition: String(row.edition),
   }
@@ -280,17 +333,17 @@ const update = z
     supplyRevision: z.number().int().nonnegative().optional(),
     estimateDate: z.iso.date().optional(),
     memo: z.string().trim().max(500),
+    plan: planSchema.optional(),
   })
   .strict()
 export function record(db: DatabaseSync, input: unknown) {
   const parsed = update.safeParse(input)
-  if (!parsed.success) return { code: 422, error: '请检查状态与跟进记录。' }
+  if (!parsed.success) return { code: 422, error: '请检查跟进状态、日期与核实事项。' }
   const { id, revision, state, memo } = parsed.data
   db.exec('BEGIN IMMEDIATE')
   try {
-    const entry = db
-      .prepare(base + ' SELECT state,revision,quantity,shipped,received,pending,ongoing FROM list WHERE id=?')
-      .get(id)
+    const entry = db.prepare(base + ' SELECT * FROM list WHERE id=?').get(id) as unknown as
+      Summary | undefined
     if (!entry || entry.revision !== revision) return { code: 409, error: '订单已更新，请重新打开后核对。' }
     const lock = reserved(db, id)
     const work = counts(db, id)
@@ -312,7 +365,21 @@ export function record(db: DatabaseSync, input: unknown) {
         return { code: 409, error: '订单已有实际消耗，不能重新锁定或回退状态。' }
     }
     const confirming = state === '已确认' && !lock
-    if (entry.state === state && !memo && !confirming) return { code: 409, error: '没有新的跟进记录。' }
+    const plan = parsed.data.plan
+    let changed = false
+    if (plan) {
+      const prior = db
+        .prepare('SELECT plan FROM inquiryPlans WHERE id=? ORDER BY revision DESC LIMIT 1')
+        .get(id)
+      const old: Plan = prior ? JSON.parse(String(prior.plan)) : emptyPlan(entry.reviewDate ?? '')
+      changed = JSON.stringify(old) !== JSON.stringify(plan)
+      const error = planIssue(entry, plan)
+      if (error) return { code: 422, error }
+      if (old.reviewDate !== plan.reviewDate && (lock || confirming))
+        return { code: 409, error: '请在锁定排期前单独保存看样日并重新核对排期。' }
+    }
+    if (entry.state === state && !memo && !confirming && !changed)
+      return { code: 409, error: '没有新的跟进记录。' }
     if (confirming) {
       if (
         db
@@ -349,6 +416,8 @@ export function record(db: DatabaseSync, input: unknown) {
       memo,
       Date.now(),
     )
+    if (changed)
+      db.prepare('INSERT INTO inquiryPlans VALUES(?,?,?)').run(id, revision + 1, JSON.stringify(plan))
     const order = detail(db, id)
     db.exec('COMMIT')
     return { code: 200, order }

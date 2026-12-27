@@ -12,6 +12,7 @@ export type Original = {
 }
 export type Ticket = { id: string; tracking: string }
 export type Progress = {
+  sheet?: import('./catalog.ts').Sheet
   invoices: import('./invoices.ts').InvoiceBook | null
   billing: import('./billing.ts').Account | null
   services: import('./service.ts').Case[]
@@ -19,6 +20,12 @@ export type Progress = {
   id: string
   created: number
   total: number
+  inquiryMode?: string
+  sampleKind?: string
+  reviewDate?: string
+  arrival?: string
+  supplyStatus?: string
+  promised?: string
   quantity: number
   purchaseUnit: string
   title: string
@@ -32,4 +39,5 @@ export type Progress = {
   slots: Slot[]
   originals: Original[]
   editable: boolean
+  tasting?: import('./tasting.ts').Round | null
 }

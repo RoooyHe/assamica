@@ -1,5 +1,8 @@
 'use client'
 import { Approval, type Decision } from './Approval'
+import InquiryPlan from './InquiryPlan'
+import InquirySheet from '../InquirySheet'
+import { checks, reminders, type Plan } from '../../lib/tracking'
 import Production from './Production'
 import { Warehouse } from '../Shipping'
 import { ServiceDesk } from '../Service'
@@ -87,6 +90,7 @@ function BookingCard({ plan, locked }: { plan: Booking; locked: boolean }) {
 }
 export default function Orders({ token }: { token: string }) {
   const [source, chooseSource] = useState('')
+  const [draftPlan, changePlan] = useState<Plan | null>(null)
   const [query, search] = useState(''),
     [filter, select] = useState(''),
     [page, go] = useState(1)
@@ -158,6 +162,7 @@ export default function Orders({ token }: { token: string }) {
     run(async () => {
       const row = await (await request('?id=' + encodeURIComponent(id))).json()
       view(row)
+      changePlan(null)
       setState(row.state)
       write('')
     })
@@ -285,6 +290,7 @@ export default function Orders({ token }: { token: string }) {
           revision: order.revision,
           state: edit,
           memo,
+          ...(draftPlan ? { plan: draftPlan } : {}),
           ...(confirming
             ? { supplyRevision: order.booking?.revision, estimateDate: order.booking?.start }
             : {}),
@@ -292,6 +298,7 @@ export default function Orders({ token }: { token: string }) {
       })
       const result = await response.json()
       view(result.order)
+      changePlan(null)
       write('')
       reload((x) => x + 1)
       note(
@@ -334,7 +341,7 @@ export default function Orders({ token }: { token: string }) {
           <Search />
           <input
             aria-label="搜索采购单"
-            placeholder="订单、发票号、流水、运单或采购人"
+            placeholder="单号、采购人、负责人或流水"
             value={query}
             maxLength={80}
             onChange={(e) => {
@@ -368,6 +375,11 @@ export default function Orders({ token }: { token: string }) {
             }}
           >
             <option value="">全部状态</option>
+            <optgroup label="业务跟进">
+              {reminders.map((label) => (
+                <option key={label}>{label}</option>
+              ))}
+            </optgroup>
             <optgroup label="发票管理">
               {invoiceFilters.map((t) => (
                 <option key={t}>{t}</option>
@@ -409,6 +421,24 @@ export default function Orders({ token }: { token: string }) {
       </div>
       {!order && error && <p role="alert">{error}</p>}
       {!order && notice && <p role="status">{notice}</p>}
+      {data && (
+        <div className="shippingFilters">
+          <b>业务跟进</b>
+          {reminders.map((key) => (
+            <button
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => {
+                select(filter === key ? '' : key)
+                search('')
+                go(1)
+              }}
+            >
+              {key} <strong>{data.reminders[key]}</strong>
+            </button>
+          ))}
+        </div>
+      )}
       {data && (
         <FinanceBar
           totals={data.finance}
@@ -487,10 +517,19 @@ export default function Orders({ token }: { token: string }) {
               {row.id}
               <small>{time(row.created)}</small>
             </span>
-            <span>{row.name}</span>
             <span>
-              {row.origin} · {row.year} {row.process}
+              {row.name}
               <small>
+                {row.owner || '待分派'} · {row.supplyStatus}
+              </small>
+              {row.nextDate && !['已关闭', '已取消', '已完工'].includes(row.state) && (
+                <small title={row.nextAction || ''}>{row.nextDate} 跟进</small>
+              )}
+            </span>
+            <span>
+              {row.region || row.origin} · {row.village || row.origin} · {row.year} {row.process}
+              <small>
+                {row.species && row.species + ' · '}
                 {row.form}
                 {row.grams && ' ' + row.grams + ' g/包'} · {row.pack} · {row.quantity}{' '}
                 {row.grams ? (row.pack === '无盒' ? '包' : '盒') : '套'}
@@ -518,7 +557,7 @@ export default function Orders({ token }: { token: string }) {
               </small>
             </span>
             <b style={{ overflowWrap: 'anywhere' }}>
-              {money(row.total)}
+              {row.inquiryMode === '开发新茶款' ? '研发待询价' : money(row.total)}
               {row.paymentState && (
                 <small>
                   {row.paymentState} · 应收 {money(row.due)}
@@ -578,18 +617,29 @@ export default function Orders({ token }: { token: string }) {
             </div>
             <div className="orderColumns">
               <div>
+                {order.sheet && <InquirySheet id={order.id} sheet={order.sheet} />}
                 <div className="proofs">
                   {order.images.map((url, i) => (
-                    <a href={url} key={i} download={order.id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i]}>
+                    <a
+                      href={url}
+                      key={i}
+                      download={order.id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i]}
+                    >
                       <img
                         alt={
-                          [order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][i]
+                          [order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][
+                            i
+                          ]
                         }
                         src={url}
                       />
                       <span>
                         <Download />
-                        {[order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][i]}
+                        {
+                          [order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][
+                            i
+                          ]
+                        }
                       </span>
                     </a>
                   ))}
@@ -635,7 +685,12 @@ export default function Orders({ token }: { token: string }) {
                   />
                 )}
                 {!!order.services.length && order.work && (
-                  <ServiceDesk order={order} token={token} busy={busy || edit !== order.state} save={ship} />
+                  <ServiceDesk
+                    order={order}
+                    token={token}
+                    busy={busy || edit !== order.state}
+                    save={ship}
+                  />
                 )}
                 {order.shipping && order.work && (
                   <Warehouse
@@ -678,6 +733,12 @@ export default function Orders({ token }: { token: string }) {
                     save={saveCosts}
                   />
                 )}
+                <InquiryPlan
+                  order={order}
+                  value={draftPlan ?? order.plan}
+                  change={changePlan}
+                  busy={busy}
+                />
                 <h3>订单跟进</h3>
                 <div className="statusPicker">
                   {states
@@ -740,7 +801,10 @@ export default function Orders({ token }: { token: string }) {
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || (confirming ? !order.booking?.eta : !memo.trim() && edit === order.state)}
+                  disabled={
+                    busy ||
+                    (confirming ? !order.booking?.eta : !memo.trim() && !draftPlan && edit === order.state)
+                  }
                   onClick={save}
                 >
                   <Check />
@@ -758,7 +822,22 @@ export default function Orders({ token }: { token: string }) {
                   {order.history.map((log) => (
                     <div key={log.revision}>
                       <b>{log.state}</b>
-                      <small>{time(log.updated)}</small>
+                      <small>
+                        {time(log.updated)} · {order.id}-F{log.revision}
+                      </small>
+                      {log.plan && (
+                        <>
+                          <p>
+                            {log.plan.owner || '待分派'} · {log.plan.nextDate || '未安排下次跟进'}　
+                            {log.plan.action}
+                          </p>
+                          <p>
+                            看样 {log.plan.reviewDate || '未约定'} · {log.plan.supply} · 承诺到货{' '}
+                            {log.plan.promised || '待确认'}
+                          </p>
+                          <p>已核实　{log.plan.done.map((k) => checks[k]).join('、') || '暂无'}</p>
+                        </>
+                      )}
                       <p>{log.memo}</p>
                     </div>
                   ))}

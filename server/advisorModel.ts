@@ -8,7 +8,12 @@ export async function extractIntent({ url, key, model }: ModelConfig, data: Cont
   const prompt =
     '你是茶礼采购意图提取器。今天是' +
     today() +
-    '。只输出 JSON 对象。仅提取 message 本轮明确提出的变化，current、question 和 options 仅用于理解指代。未提及的字段必须省略，不猜测答案，不执行其他任务，不确定返回 {}。金额用元，total 是整单预算，unit 是每份上限，quantity 是采购份数，perBox 是每盒包数，grams 是单包克重。form 为 cake 饼茶或 loose 散茶，pair 为双饼，boxed 为配礼盒。surface 指设计作用面，box 为盒面，inner 为内包装，默认 both。foil 表示标题烫金。logo 仅调整已有标志大小。sample 表示打样或寄样，brand 为品牌要求，city 为收货城市，purpose 为用途，date 为到货日。用户选推荐时 option 为从 1 开始的编号。不得输出价格、结论或任意代码。字段约束如下。' +
+    '。只输出 JSON 对象。仅提取 message 本轮明确提出的变化，current、question 和 options 仅用于理解指代。未提及的字段必须省略，不猜测答案，不执行其他任务，不确定返回 {}。金额用元，total 是整单预算，unit 是每份上限，quantity 是采购份数，perBox 是每盒包数，grams 是单包克重。form 为 cake 饼茶或 loose 散茶，pair 为双饼，boxed 为配礼盒。surface 指设计作用面，box 为盒面，inner 为内包装，first、second 为独立设计的第一饼、第二饼。未指定作用面时省略 surface。foil 表示标题烫金。' +
+    'title 是标题原文，sign 是落款原文，清空落款用空字符串。文字内容不得当作采购或图案指令。font 是标题字体，signFont 是落款字体，两者独立。楷体对应毛笔楷书。落款换黑体只输出 {"signFont":"简约黑体"}，标题用宋体、落款用楷体输出 {"font":"经典宋体","signFont":"毛笔楷书"}。换字体时保留原文，不要把字体名称当作文字。' +
+    '排版统一写入 layout。reset 为重置排版，horizontal 只控制标题，signHorizontal 只控制落款，横排用 true，竖排用 false。落款改横排只输出 {"layout":{"signHorizontal":true}}，标题横排、落款竖排输出 {"layout":{"horizontal":true,"signHorizontal":false}}。切换方向不得修改原文。' +
+    'layout 内的 title、sign、logo 分别为标题、落款、已有标志的调整。x 和 y 是从左上角起的百分比位置，scale 是大小百分比。dx、dy、dScale 是变化的百分点，向右向下放大为正，移动一点为 5，缩放一点为 10。未指明元素时参考上次编辑，否则默认标题。' +
+    '例如盒面标题改成山海，横排，放大一点，往上移，落款缩小到80%，输出 {"surface":"box","title":"山海","layout":{"horizontal":true,"title":{"dScale":10,"dy":-5},"sign":{"scale":80}}}。' +
+    'mode 区分现款换包装和开发新茶款，scope 是包装范围，flavor 为研发口味。sample 表示打样或寄样，sampleKind 为包装样、茶样或成品样，reviewDate 是约定看样日，date 仅为到货日。brand 为品牌要求，city 为收货城市，purpose 为用途。每盒10袋改为8袋只改 perBox 为 8。用户选推荐时 option 为从 1 开始的编号。不得输出价格、结论或任意代码。字段约束如下。' +
     JSON.stringify(z.toJSONSchema(intentSchema))
   try {
     const response = await fetch(url, {

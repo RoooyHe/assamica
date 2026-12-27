@@ -1,7 +1,7 @@
 import { brandName } from './brand.ts'
-import { palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
+import { defaultSignFont, palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
 
-import { placement, gussetSize, size, type Surface, titleSize } from './placement.ts'
+import { placement, gussetSize, signatureGeometry, size, type Surface, titleSize } from './placement.ts'
 export { size, type Surface } from './placement.ts'
 const families = ['"Ma Shan Zheng",KaiTi,serif', '"Songti SC",SimSun,serif', '"Microsoft YaHei",sans-serif']
 type Pen = CanvasRenderingContext2D
@@ -572,8 +572,14 @@ export function drawLayers(
     c.save()
     c.translate(pos.x, pos.y)
     c.scale(pos.scale, pos.scale)
-    const stampY = Array.from(a.sign.trim()).length * 20 - 32
-    vertical(a.sign.trim(), 0, -50, families[1], 30, 40, ink)
+    const { horizontal, width, stampX, stampY } = signatureGeometry(a)
+    const family = families[a.signFont ?? defaultSignFont]
+    if (horizontal) {
+      c.fillStyle = ink
+      c.font = '30px ' + family
+      Array.from(a.sign.trim()).forEach((glyph, i) => c.fillText(glyph, (i + 0.5) * 40 - width / 2, 0))
+    } else vertical(a.sign.trim(), 0, -50, family, 30, 40, ink)
+    c.translate(stampX, 0)
     c.fillStyle = a.color === 2 ? '#e4bc75' : '#aa3023'
     c.fillRect(-24, stampY, 48, 84)
     c.strokeStyle = '#ffe8c4'

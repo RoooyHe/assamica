@@ -45,6 +45,30 @@ body {
     sans-serif;
   background: #fff;
 }
+.tastingPublic {
+  display: block;
+  height: 100dvh;
+  max-width: 720px;
+  margin: 0 auto;
+  overflow: auto;
+  padding: 28px 18px 56px;
+  background: #f8fbf8;
+}
+.tastingPublic h1 { color: #174737; }
+.tastingPublic fieldset { margin: 18px 0; border: 1px solid #d5e3d8; border-radius: 12px; background: white; padding: 14px; }
+.tastingPublic label { display: grid; gap: 7px; margin: 13px 0; }
+.tastingPublic .stars { display: flex; gap: 7px; }
+.tastingPublic .stars button { border: 1px solid #b5cdbb; border-radius: 50%; width: 38px; height: 38px; padding: 0; background: white; color: #174737; }
+.tastingPublic .stars button.on { background: #174737; color: white; }
+.tastingPublic textarea, .tastingPublic select { width: 100%; padding: 10px; border: 1px solid #b5cdbb; border-radius: 8px; }
+.tastingPublic > button { background: #174737; color: white; border: 0; border-radius: 8px; padding: 12px 24px; }
+.tastingBox { margin: 20px 0; padding: 18px; border: 1px solid #d5e3d8; border-radius: 12px; background: #f8fbf8; }
+.tastingBox textarea, .tastingBox input, .tastingBox select { max-width: 100%; padding: 8px; margin: 6px 0; border: 1px solid #b5cdbb; border-radius: 7px; }
+.tasteCards { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 10px; }
+.tasteCards > div { padding: 10px; background: white; border-radius: 8px; }
+.tasteCards .planCode { margin-top: 8px; }
+.tasteCards .planCode canvas { width: 140px !important; height: 140px !important; }
+.tasteReport { padding: 12px; background: white; border-radius: 8px; margin: 12px 0; }
 main {
   display: grid;
   grid-template-rows: clamp(62px, 8vh, 76px) minmax(0, 1fr);

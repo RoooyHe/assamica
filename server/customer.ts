@@ -9,6 +9,7 @@ import { cases } from './service.ts'
 import { account } from './billing.ts'
 import { invoiceBook } from './invoices.ts'
 import { originalLimit, type Progress, type Original, type Slot } from '../lib/customer.ts'
+import { latestRound, withTastings } from './tasting.ts'
 
 export function allowed(db: DatabaseSync, id: string, code: string) {
   if (!/^AS-[0-9A-F]{8}-[0-9A-F]{4}$/.test(id) || !/^[0-9a-f]{32}$/.test(code)) return false
@@ -30,13 +31,22 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     .prepare(
       `SELECT o.created,m.status,json_extract(o.snapshot,'$.estimate.total') as total,
  json_extract(o.snapshot,'$.request.config.quantity') as quantity,
+ json_extract(o.snapshot,'$.sheet') as sheet,
+ json_extract(o.snapshot,'$.request.contact.inquiry.mode') as mode,
+ json_extract(o.snapshot,'$.request.contact.inquiry.sampleKind') as sampleKind,
+ coalesce(json_extract(p.plan,'$.reviewDate'),json_extract(o.snapshot,'$.request.contact.inquiry.reviewDate')) as reviewDate,
+ json_extract(p.plan,'$.supply') as supplyStatus,
+ json_extract(p.plan,'$.promised') as promised,
+ json_extract(o.snapshot,'$.request.contact.date') as arrival,
  json_extract(o.snapshot,'$.request.config.sachet.grams') as grams,
  json_extract(o.snapshot,'$.request.config.inner.title') as title,
  json_extract(o.snapshot,'$.estimate.pack.pack') as form,
  json_extract(o.snapshot,'$.estimate.pack.gift') as gift,
  json_type(o.snapshot,'$.request.config.gift')='object' as boxed,
  json_type(o.snapshot,'$.request.config.secondArt')='object' as separate
- FROM orders o JOIN mail m USING(id) WHERE o.id=?`,
+ FROM orders o JOIN mail m USING(id)
+ LEFT JOIN inquiryPlans p ON p.id=o.id AND p.revision=(SELECT MAX(revision) FROM inquiryPlans WHERE id=o.id)
+ WHERE o.id=?`,
     )
     .get(id)
   if (!order) return null
@@ -68,7 +78,14 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     billing:account(db,id),
     services:cases(db,id),
     created: Number(order.created),
-    total: Number(order.total),
+    ...withTastings(db, id, order.sheet ? JSON.parse(String(order.sheet)) : null),
+    total: order.mode === '开发新茶款' ? 0 : Number(order.total),
+    ...(order.mode ? { inquiryMode: String(order.mode) } : {}),
+    ...(order.sampleKind ? { sampleKind: String(order.sampleKind) } : {}),
+    ...(order.reviewDate ? { reviewDate: String(order.reviewDate) } : {}),
+    ...(order.arrival ? { arrival: String(order.arrival) } : {}),
+    ...(!inactive(state) && order.supplyStatus ? { supplyStatus: String(order.supplyStatus) } : {}),
+    ...(!inactive(state) && order.promised ? { promised: String(order.promised) } : {}),
     quantity: Number(order.quantity),
     title: String(order.title),
     pack: String(order.boxed ? order.gift : order.form) + (order.grams ? ' · ' + order.grams + ' g/包' : ''),
@@ -89,6 +106,7 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     slots,
     originals: originals(db, id),
     editable: !inactive(state) && !work.issued && (!approval || approval === '需修改'),
+    tasting: latestRound(db, id),
   }
 }
 

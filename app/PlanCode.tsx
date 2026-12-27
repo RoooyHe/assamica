@@ -1,7 +1,7 @@
 import { QRCodeCanvas } from 'qrcode.react'
 import { useRef } from 'react'
 import { Download, Copy } from 'lucide-react'
-export default function PlanCode({ link }: { link: string }) {
+export default function PlanCode({ link, invitation }: { link: string; invitation?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useRef<HTMLInputElement>(null)
   return (
@@ -15,8 +15,8 @@ export default function PlanCode({ link }: { link: string }) {
         ref={canvas}
         title="方案分享二维码"
       />
-      <strong>微信扫一扫，查看方案</strong>
-      <small>7 天有效 · 不含查询码、联系方式和印刷原稿</small>
+      <strong>{invitation ? '扫码填写品鉴评价' : '微信扫一扫，查看方案'}</strong>
+      <small>{invitation || '7 天有效 · 不含查询码、联系方式和印刷原稿'}</small>
       <input ref={field} readOnly aria-label="分享链接" value={link} onFocus={(e) => e.target.select()} />
       <div className="buyerActions">
         <button
@@ -38,7 +38,7 @@ export default function PlanCode({ link }: { link: string }) {
           onClick={() => {
             const a = document.createElement('a')
             a.href = canvas.current!.toDataURL()
-            a.download = '普洱茶方案二维码.png'
+            a.download = invitation ? '品鉴二维码.png' : '普洱茶方案二维码.png'
             a.click()
           }}
         >

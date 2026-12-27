@@ -154,6 +154,31 @@
 .activity {
   border-left: 1px solid var(--edge);
   padding-left: 25px;
+  min-width: 0;
+}
+.inquiryPlan {
+  margin: 20px 0;
+  padding: 14px;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  border: 1px solid #ccdace;
+  border-radius: 12px;
+  background: #f8faf6;
+  font-size: 13px;
+}
+.inquiryPlan legend { font-size: 16px; font-weight: 600; padding: 0 6px; }
+.inquiryPlan p { color: #556c61; line-height: 1.6; }
+.inquiryPlan > label { display: grid; gap: 5px; }
+.inquiryPlan .fields, .inquiryPlan .checklist { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.inquiryPlan .checklist label { display: flex; align-items: center; gap: 6px; }
+.inquiryPlan :is(input,select) { min-width: 0; width: 100%; }
+.inquiryPlan input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--green); }
+.inquiryPlan [role=alert] { color: #a43c22; }
+.orderColumns > div { min-width: 0; overflow-wrap: anywhere; }
+.orderColumns pre { white-space: pre-wrap; }
+@media(max-width:480px) {
+  .inquiryPlan .fields, .inquiryPlan .checklist { grid-template-columns: 1fr; }
 }
 .statusPicker {
   display: grid;

@@ -65,13 +65,16 @@ export function message(db: DatabaseSync, id: string) {
       'SELECT body,snapshot,innerArt,boxArt,secondArt FROM mail JOIN orders USING(id) LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE id=?',
     )
     .get(id)!
+  const order = JSON.parse(String(row.snapshot))
+  const scope = order.request.contact.inquiry?.scope
   const attachments = ['innerArt', 'boxArt', 'secondArt'].flatMap((key, i) => {
+    if (scope === '只换外盒' && key !== 'boxArt') return []
+    if (scope === '只换内包装' && key === 'boxArt') return []
     const img = row[key]
     return img instanceof Uint8Array
       ? [{ filename: id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i], content: Buffer.from(img) }]
       : []
   })
-  const order = JSON.parse(String(row.snapshot))
   // Older orders may have only the original text and no per-package unit count.
   const html = order.estimate?.units ? purchaseEmail(id, order, attachments.length) : undefined
   return {

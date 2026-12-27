@@ -1,5 +1,5 @@
 import { active, initial, money, quote, type Catalog, type Draft } from './catalog.ts'
-import { notes, type Needs, type Selection } from './advisor.ts'
+import { syncInquiry, type Needs, type Selection } from './advisor.ts'
 
 export const occasions = [
   {
@@ -83,7 +83,7 @@ export function guide(book: Catalog, brief: Brief) {
     fits.sort((a, b) => a.level - b.level || a.cost - b.cost)[0] ??
     candidates.sort((a, b) => a.cost - b.cost)[0]
   const config = active(pick.draft)
-  const needs: Needs = { purpose: scene.name, quantity, form: config.form }
+  const needs: Needs = { purpose: scene.name, quantity, form: config.form, ...config.sachet }
   if (process === '生茶' || process === '熟茶') needs.process = process
   if (sample) needs.sample = true
   if (total !== undefined) needs.total = total
@@ -91,7 +91,7 @@ export function guide(book: Catalog, brief: Brief) {
   const selection: Selection = {
     draft: pick.draft,
     needs,
-    contact: { name: '', address: '', date: '', sample: needs.sample, note: notes(needs, false) },
+    contact: syncInquiry({ name: '', address: '', date: '', note: '' }, {}, needs),
     view: scene.id === 'team' ? 'open' : config.gift ? 'all' : 'inner',
   }
   const adjustment = pick.level

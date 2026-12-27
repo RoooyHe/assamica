@@ -33,6 +33,12 @@ import {
   catalogSchema,
   money,
   processes,
+  lotRegion,
+  lotVillage,
+  lotSpecies,
+  regions,
+  villages,
+  species,
 } from '../../lib/catalog'
 
 type Fees = Catalog['fees']
@@ -103,7 +109,23 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
           v = (k: string) => String(data.get(k)).trim()
         const result = lotSchema.safeParse({
           ...row,
+          profile: ['productName', 'description', 'specs', 'source', 'sourceUrl', 'verified'].some((k) =>
+            data.get(k),
+          )
+            ? {
+                name: v('productName'),
+                description: v('description'),
+                specs: v('specs'),
+                source: v('source'),
+                url: v('sourceUrl') || undefined,
+                verified: data.has('verified'),
+              }
+            : undefined,
           origin: v('origin'),
+          region: v('region'),
+          village: v('village'),
+          species: v('species'),
+          marketFactor: Number(v('marketFactor')) || 1,
           process: v('process'),
           year: Number(v('year')),
           cake: inFen(v('cake')),
@@ -112,7 +134,11 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
           age: v('young') + '–' + v('old') + ' 年',
         })
         if (!result.success) {
-          setError('请检查产地、年份和价格，区间下限不能超过上限。')
+          setError(
+            result.error.issues.some((i) => i.path[0] === 'profile')
+              ? '请补齐茶款名称、说明、规格和资料出处。公开链接须为 HTTPS，不能包含登录信息。'
+              : '请检查产地、年份和价格，区间下限不能超过上限。',
+          )
           return
         }
         onSave(result.data)
@@ -123,6 +149,30 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
         <label>
           产地
           <input name="origin" required maxLength={6} defaultValue={row.origin} placeholder="如易武" />
+        </label>
+        <label>
+          产区
+          <select name="region" defaultValue={lotRegion(row)}>
+            {regions.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          山头 / 村寨
+          <select name="village" defaultValue={lotVillage(row)}>
+            {villages.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          树种
+          <select name="species" defaultValue={lotSpecies(row)}>
+            {species.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
         </label>
         <label>
           工艺
@@ -146,7 +196,59 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
         <FormField name="old" label="最大树龄（年）" value={old} max={5000} />
         <FormField name="cake" label="饼茶单价（元 / 357 g）" min={0.01} value={row.cake / 100} decimal />
         <FormField name="loose" label="散茶单价（元 / 100 g）" min={0.01} value={row.loose / 100} decimal />
+        <FormField
+          name="marketFactor"
+          label="山头价格系数"
+          min={0.5}
+          max={5}
+          value={row.marketFactor ?? 1}
+          decimal
+        />
       </div>
+      <h3>公开产品资料</h3>
+      <p className="sub">留空时显示示例批次。填写后随目录发布，请勿录入内部链接或客户信息。</p>
+      <div className="fields">
+        <label>
+          茶款名称
+          <input name="productName" maxLength={40} defaultValue={row.profile?.name} />
+        </label>
+        <label>
+          现有规格
+          <input
+            name="specs"
+            maxLength={80}
+            placeholder="如 357 g / 饼"
+            defaultValue={row.profile?.specs}
+          />
+        </label>
+      </div>
+      <label>
+        产品说明
+        <input name="description" maxLength={180} defaultValue={row.profile?.description} />
+      </label>
+      <label>
+        资料出处
+        <input
+          name="source"
+          maxLength={120}
+          placeholder="资料名称、编号及版本日期"
+          defaultValue={row.profile?.source}
+        />
+      </label>
+      <label>
+        公开链接（选填）
+        <input
+          name="sourceUrl"
+          type="url"
+          maxLength={300}
+          placeholder="https://"
+          defaultValue={row.profile?.url}
+        />
+      </label>
+      <label className="verifyLot">
+        <input type="checkbox" name="verified" defaultChecked={row.profile?.verified} />
+        厂家已核实本批次资料
+      </label>
       {err && <p role="alert">{err}</p>}
       <Button className="primary">
         <Check />
@@ -315,7 +417,20 @@ export default function Admin() {
   const rows = lots.filter(
     (l) =>
       (filter === '全部状态' || l.enabled === (filter === '在售')) &&
-      [l.origin, l.process, l.id, l.year].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+      [
+        l.origin,
+        lotRegion(l),
+        lotVillage(l),
+        lotSpecies(l),
+        l.process,
+        l.id,
+        l.year,
+        l.profile?.name,
+        l.profile?.source,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
   )
   const changes = lots.filter(
     (l) => JSON.stringify(l) !== JSON.stringify(base.lots.find((prev) => prev.id === l.id)),
@@ -358,11 +473,25 @@ export default function Admin() {
         <div className="headRow">
           <div>
             <h1>
-              {['商品与价格', '商品与价格', '采购订单', '包装模板', '经营看板', 'AI 采购顾问', '供货与交期'][tab]}
+              {
+                [
+                  '商品与价格',
+                  '商品与价格',
+                  '采购订单',
+                  '包装模板',
+                  '经营看板',
+                  'AI 采购顾问',
+                  '供货与交期',
+                ][tab]
+              }
             </h1>
             <p className="sub">
               {mode === 'local' ? '本机开发模式' : '厂家管理'} ·{' '}
-              {tab === 6 ? '按已发布批次管理供货，单独保存后生效。' : tab === 5 ? '模型设置单独保存，无需发布商品目录。' : `当前版本 ${base.edition} · 在售 ${listed} / ${lots.length} 个批次`}
+              {tab === 6
+                ? '按已发布批次管理供货，单独保存后生效。'
+                : tab === 5
+                  ? '模型设置单独保存，无需发布商品目录。'
+                  : `当前版本 ${base.edition} · 在售 ${listed} / ${lots.length} 个批次`}
             </p>
           </div>
           <div className="btns" hidden={tab === 2 || tab >= 4}>
@@ -373,30 +502,32 @@ export default function Admin() {
           </div>
         </div>
         <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期'].map((label, i) => (
-            <button
-              key={label}
-              aria-pressed={tab === i}
-              onClick={() => {
-                switchTab(i)
-                note('')
-                fail('')
-              }}
-            >
-              {
-                [
-                  <Layers3 key="tea" />,
-                  <Settings2 key="pricing" />,
-                  <ClipboardList key="orders" />,
-                  <Palette key="design" />,
-                  <ChartNoAxesCombined key="metrics" />,
-                  <Sparkles key="advisor" />,
-                  <Truck key="supply" />,
-                ][i]
-              }
-              {label}
-            </button>
-          ))}
+          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期'].map(
+            (label, i) => (
+              <button
+                key={label}
+                aria-pressed={tab === i}
+                onClick={() => {
+                  switchTab(i)
+                  note('')
+                  fail('')
+                }}
+              >
+                {
+                  [
+                    <Layers3 key="tea" />,
+                    <Settings2 key="pricing" />,
+                    <ClipboardList key="orders" />,
+                    <Palette key="design" />,
+                    <ChartNoAxesCombined key="metrics" />,
+                    <Sparkles key="advisor" />,
+                    <Truck key="supply" />,
+                  ][i]
+                }
+                {label}
+              </button>
+            ),
+          )}
         </div>
         {!edit && notices}
         {tab === 5 && <AdvisorSettings token={key.current} />}
@@ -432,11 +563,18 @@ export default function Admin() {
             <table>
               <thead>
                 <tr>
-                  {['批次 / 产地', '工艺', '海拔', '树龄', '饼茶 / 饼', '散茶 / 100 g', '状态', '操作'].map(
-                    (t) => (
-                      <th key={t}>{t}</th>
-                    ),
-                  )}
+                  {[
+                    '批次 / 产区·山头',
+                    '树种 / 工艺',
+                    '海拔',
+                    '树龄',
+                    '饼茶 / 饼',
+                    '散茶 / 100 g',
+                    '状态',
+                    '操作',
+                  ].map((t) => (
+                    <th key={t}>{t}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -444,12 +582,17 @@ export default function Admin() {
                   <tr key={l.id}>
                     <td>
                       <strong>
-                        {l.origin} · {l.year}
+                        {lotRegion(l)} · {lotVillage(l)} · {l.year}
                       </strong>
                       {changes.includes(l) && <em>草稿</em>}
-                      <small>{l.id}</small>
+                      <small>
+                        {l.id} · {l.profile ? (l.profile.verified ? '已核实' : '待核实') : '示例'}
+                      </small>
+                      {l.profile && <small>{l.profile.name}</small>}
                     </td>
-                    <td>{l.process}</td>
+                    <td>
+                      {lotSpecies(l)} · {l.process}
+                    </td>
                     <td>{l.altitude}</td>
                     <td>{l.age}</td>
                     <td>{money(l.cake)}</td>

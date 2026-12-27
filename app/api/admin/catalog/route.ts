@@ -20,7 +20,7 @@ export async function PUT(req: Request) {
   if (denied) return denied
   if (
     !req.headers.get('content-type')?.startsWith('application/json') ||
-    Number(req.headers.get('content-length')) > 300000
+    Number(req.headers.get('content-length')) > 1400000
   )
     return Response.json({ error: '目录请求格式或大小不正确。' }, { status: 400 })
   const input = await req.json().catch(() => null)

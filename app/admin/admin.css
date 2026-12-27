@@ -304,6 +304,7 @@
   margin: 18px 0;
 }
 .factory .fields label,
+.factory form > label,
 .factory .login label {
   display: grid;
   gap: 6px;
@@ -313,6 +314,9 @@
   width: min(530px, 94vw);
   padding: 30px;
 }
+.factory form > label { margin-block: 12px; }
+.factory form > label.verifyLot { display: flex; align-items: center; gap: 8px; }
+.factory .verifyLot input { width: 17px; height: 17px; }
 .factory dialog .primary,
 .factory .pricing .primary {
   margin: 24px 0 0 auto;

@@ -61,6 +61,7 @@ export function schedule(
   sample: boolean,
   start = today(),
   slots?: Slot[],
+  reviewDate?: string,
 ): Schedule {
   const { settings: r, revision } = s
   const { units, pack } = quote(c, book)
@@ -78,12 +79,17 @@ export function schedule(
   const cake = c.form === 'cake'
   const rate = cake ? r.cakeRate : r.looseRate
   if (!rate) issues.push(pack.name + '暂停生产')
-  const ready = Date.parse(start) + (r.queue + (sample ? r.sample : 0) + r.setup) * day
+  const sampleDays = sample ? r.sample : 0
+  const wait = sample && reviewDate
+    ? Math.max(0, (Date.parse(reviewDate) - Date.parse(start)) / day - r.queue - sampleDays)
+    : 0
+  const ready = Date.parse(start) + (r.queue + sampleDays + wait + r.setup) * day
   const production = rate ? Math.ceil(units / rate) : 0
   const extra = issues.length ? 0 : allocate(s, c.form, ready, units, slots) - production
   const stages = [
     { name: timeLabels.queue, days: r.queue },
-    { name: timeLabels.sample, days: sample ? r.sample : 0 },
+    { name: timeLabels.sample, days: sampleDays },
+    { name: '等待约定看样', days: wait },
     { name: timeLabels.setup, days: r.setup },
     { name: '排期顺延', days: extra },
     { name: pack.name + '生产', days: production },
@@ -111,11 +117,14 @@ export function previewBooking(db: DatabaseSync, book: Catalog, id: string): Boo
     .get(id)
   if (!row) return null
   const { config: c, contact } = JSON.parse(String(row.request))
+  const plan = db.prepare("SELECT json_extract(plan,'$.reviewDate') AS reviewDate FROM inquiryPlans WHERE id=? ORDER BY revision DESC LIMIT 1").get(id)
+  const reviewDate = plan ? String(plan.reviewDate) : contact.inquiry?.reviewDate
   const s = readSupply(db, book)
   const slots: Slot[] = []
-  if ([c.lot, c.second].some((l) => l && !book.lots.some((b) => b.id === l && b.enabled))) {
+  const research = contact.inquiry?.mode === '开发新茶款'
+  if (research || [c.lot, c.second].some((l) => l && !book.lots.some((b) => b.id === l && b.enabled))) {
     return {
-      issues: ['所选批次已下架，请核对商品目录。'],
+      issues: [research ? '研发询价仅供核样，请定样后按实际批次另行建单。' : '所选批次已下架，请核对商品目录。'],
       eta: null,
       late: 0,
       line: c.form,
@@ -132,9 +141,10 @@ export function previewBooking(db: DatabaseSync, book: Catalog, id: string): Boo
     s,
     c,
     contact.date,
-    !!contact.sample,
+    !!contact.sample || !!reviewDate,
     today(),
     slots,
+    reviewDate,
   )
   return {
     eta,
@@ -152,10 +162,10 @@ export function previewBooking(db: DatabaseSync, book: Catalog, id: string): Boo
 export function evaluate(
   book: Catalog,
   s: Available,
-  { config: c, date, sample }: Demand,
+  { config: c, date, sample, reviewDate }: Demand,
   start = today(),
 ): Delivery {
-  const base = schedule(book, s, c, date, sample, start)
+  const base = schedule(book, s, c, date, sample, start, undefined, reviewDate)
   const alternatives: Alternative[] = []
   if (base.eta && !base.late) return { ...base, alternatives }
   const { lot, second, units, pack } = quote(c, book)
@@ -174,7 +184,7 @@ export function evaluate(
     secondArt: c.secondArt,
   })
   const trial = (p: Change) => active(adjust(draft, p))
-  const check = (p: Change) => schedule(book, s, trial(p), date, sample, start)
+  const check = (p: Change) => schedule(book, s, trial(p), date, sample, start, undefined, reviewDate)
   const finishes: [Change, string][] = [[{}, '']]
   const foil = c.inner.foil || c.secondArt?.foil || c.gift?.foil
   if (foil) finishes.push([{ plain: true }, '烫金改彩印'])

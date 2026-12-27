@@ -20,7 +20,8 @@ export type Review = {
   created: number
   status: string
 }
-export type Summary = import('./billing.ts').Balance &
+export type Summary = import('./tracking.ts').Brief &
+  import('./billing.ts').Balance &
   import('./invoices.ts').InvoiceTotals & {
     pending: number | null
     ongoing: number | null
@@ -33,6 +34,9 @@ export type Summary = import('./billing.ts').Balance &
     created: number
     name: string
     origin: string
+    region: string | null
+    village: string | null
+    species: string | null
     lot: string
     year: number
     process: string
@@ -43,6 +47,11 @@ export type Summary = import('./billing.ts').Balance &
     unit: string
     pack: string
     total: number
+    owner: string | null
+    nextDate: string | null
+    nextAction: string | null
+    supplyStatus: string
+    reviewDate: string | null
     status: string
     state: State
     revision: number
@@ -50,6 +59,7 @@ export type Summary = import('./billing.ts').Balance &
     approval: Review['decision'] | null
   }
 export type OrderPage = {
+  reminders: Record<string, number>
   invoiceCounts: Record<string, number>
   finance: import('./billing.ts').FinanceTotals
   rows: Summary[]
@@ -57,7 +67,13 @@ export type OrderPage = {
   freightCounts: Record<string, number>
   serviceCounts: Record<string, number>
 }
-export type Log = { revision: number; updated: number; state: State; memo: string }
+export type Log = {
+  revision: number
+  updated: number
+  state: State
+  memo: string
+  plan?: import('./tracking.ts').Plan
+}
 export type Dashboard = {
   earnings: import('./costs.ts').Earnings[]
   unpriced: number
@@ -73,6 +89,8 @@ export type Dashboard = {
   packs: { name: string; count: number }[]
 }
 export type Detail = Summary & {
+  plan: import('./tracking.ts').Plan
+  sheet?: import('./catalog.ts').Sheet
   invoices: import('./invoices.ts').InvoiceBook | null
   billing: import('./billing.ts').Account | null
   services: import('./service.ts').Case[]

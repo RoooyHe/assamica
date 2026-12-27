@@ -1,5 +1,4 @@
 'use client'
-import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -17,6 +16,9 @@ import {
   X,
 } from 'lucide-react'
 import Brand from './Brand'
+import ProductInfo from './ProductInfo'
+import Configurator from './Configurator'
+import { categorySource } from '../lib/product'
 import { money, purchaseUnit, materials, type Catalog } from '../lib/catalog'
 import { guide, occasions, type Brief, type Occasion } from '../lib/guide'
 import type { Selection } from '../lib/advisor'
@@ -24,9 +26,7 @@ import { useDelivery } from './Delivery'
 import { verdict } from '../lib/supply'
 import styles from './Storefront.module.css'
 
-const Studio = dynamic(() => import('./Configurator'), {
-  loading: () => <div className="emptyStore">正在打开 3D 选配器…</div>,
-})
+const Studio = Configurator
 const root = process.env.NEXT_PUBLIC_BASE_PATH || ''
 const steps = [
   [Layers, '选茶与规格', '按场景、数量和预算选定茶品，确认每份装量。'],
@@ -194,7 +194,8 @@ export default function Storefront(props: Props) {
               <div className={styles.eyebrow}>认识鲜普</div>
               <h2>一饼茶，如何选？</h2>
               <p>
-                鲜普活茶属于紧压茶。茶叶压成圆饼，以棉纸包裹，保留完整饼形。品饮时从边缘撬取少量，按茶样说明冲泡。
+                普洱茶有生茶和熟茶，也有散茶和紧压茶。这里以棉纸包裹的圆饼展示茶礼，品饮时按茶样说明冲泡。
+                <br /><a href={categorySource.url} target="_blank" rel="noopener noreferrer">品类参考 · {categorySource.name} ↗</a>
               </p>
               <details open>
                 <summary>
@@ -408,6 +409,7 @@ function GuideDialog({
                 · {result.config.gift ? materials[result.config.gift.material ?? 0] + '礼盒' : '无礼盒'} ·{' '}
                 {result.unitPrice}/{purchaseUnit(result.config)}
               </p>
+              <ProductInfo lot={result.lot} />
               {result.adjustment && <p>{result.adjustment}</p>}
               {result.over > 0 ? (
                 <p className={styles.warning}>

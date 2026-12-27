@@ -4,9 +4,27 @@ import { Button } from './ui/button'
 import { Accordion } from './ui/accordion'
 import { Section } from './ui/section'
 import { Upload, ScanLine, RotateCcw, Check, X, Move } from 'lucide-react'
-import { maxLogo, type Art, type Form, type Lot, type Placement, type Logo } from '../lib/catalog'
+import {
+  defaultSignFont,
+  fonts,
+  maxLogo,
+  type Art,
+  type Form,
+  type Lot,
+  type Placement,
+  type Logo,
+} from '../lib/catalog'
 import { drawLayers, drawBackground } from '../lib/artwork'
-import { type Surface, type Layer, placement, size } from '../lib/placement'
+import {
+  type Surface,
+  type Layer,
+  placement,
+  size,
+  hasOverlap,
+  orientSign,
+  orientTitle,
+  placeLayer,
+} from '../lib/placement'
 
 async function logoFile(file: File): Promise<Logo> {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024)
@@ -31,8 +49,15 @@ async function logoFile(file: File): Promise<Logo> {
   }
 }
 const names = { title: '标题', sign: '落款', logo: 'Logo' }
-type Props = { surface: Surface; lot: Lot; form: Form; art: Art; change: (part: Partial<Art>) => void }
-export default function ArtEditor({ surface, lot, form, art, change }: Props) {
+type Props = {
+  label?: string
+  surface: Surface
+  lot: Lot
+  form: Form
+  art: Art
+  change: (part: Partial<Art>, layer: Layer) => void
+}
+export default function ArtEditor({ label, surface, lot, form, art, change }: Props) {
   const [draft, edit] = useState(art),
     [key, pick] = useState<Layer>('title'),
     [error, fail] = useState(''),
@@ -47,13 +72,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
   const layers: Layer[] = draft.logo ? ['title', 'sign', 'logo'] : ['title', 'sign']
   const active = placement(surface, draft, key)
   const elements = layers.map((l) => ({ layer: l, ...placement(surface, draft, l) }))
-  const clash = elements.some((a, i) =>
-    elements
-      .slice(i + 1)
-      .some(
-        (b) => Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height,
-      ),
-  )
+  const clash = hasOverlap(surface, draft)
   useEffect(() => {
     if (!open) return
     const bg = (background.current = document.createElement('canvas'))
@@ -78,14 +97,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     drawLayers(ctx, surface, draft, lot, form)
   }, [open, draft, lot, form, surface])
   function update(layer: Layer, part: Partial<Placement>) {
-    const prev = placement(surface, draft, layer)
-    const stop = (v: number) => Math.min(1, Math.max(0, v))
-    const pos = {
-      x: stop(part.x ?? prev.x / w),
-      y: stop(part.y ?? prev.y / h),
-      scale: part.scale ?? prev.scale,
-    }
-    edit({ ...draft, layout: { ...draft.layout, [layer]: pos } })
+    edit(placeLayer(surface, draft, layer, part))
   }
   async function upload(input: HTMLInputElement, isBackground = false) {
     const image = input.files?.[0]
@@ -113,7 +125,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
     background.current = null
   }
   const bgFile = useRef<HTMLInputElement>(null)
-  const horizontal = !!draft.layout?.horizontal
+  const horizontal = key === 'sign' ? !!draft.layout?.signHorizontal : !!draft.layout?.horizontal
   return (
     <>
       <button
@@ -127,7 +139,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
         }}
       >
         <ScanLine />
-        <span>Logo、背景与排版</span>
+        <span>{label ?? 'Logo、背景与排版'}</span>
         {art.logo || art.background ? <span>已自定义</span> : <span>编辑</span>}
       </button>
       <dialog
@@ -274,29 +286,35 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                   </button>
                 ))}
               </div>
-              {key === 'title' && (
-                <div className="choices">
+              {key === 'sign' && (
+                <div
+                  className="choices"
+                  role="group"
+                  aria-label="落款字体"
+                  style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}
+                >
+                  {fonts.map((font, i) => (
+                    <button
+                      key={font}
+                      aria-pressed={(draft.signFont ?? defaultSignFont) === i}
+                      onClick={() => edit({ ...draft, signFont: i })}
+                    >
+                      {font}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {key !== 'logo' && (
+                <div className="choices" role="group" aria-label={names[key] + '方向'}>
                   {['竖排', '横排'].map((t, i) => (
                     <button
                       key={t}
                       aria-pressed={horizontal === !!i}
-                      onClick={() => {
-                        const sign = draft.layout?.sign
-                        const defaultHorizontal = { x: 0.5 + 155 / w, y: 0.44 + 230 / h, scale: 0.83 }
-                        edit({
-                          ...draft,
-                          layout: {
-                            ...draft.layout,
-                            horizontal: !!i,
-                            sign:
-                              !sign && i
-                                ? defaultHorizontal
-                                : !i && JSON.stringify(sign) === JSON.stringify(defaultHorizontal)
-                                  ? undefined
-                                  : sign,
-                          },
-                        })
-                      }}
+                      onClick={() =>
+                        edit(
+                          key === 'sign' ? orientSign(surface, draft, !!i) : orientTitle(surface, draft, !!i),
+                        )
+                      }
                     >
                       {t}
                     </button>
@@ -332,7 +350,15 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                   className="primary"
                   disabled={busy}
                   onClick={() => {
-                    change({ logo: draft.logo, background: draft.background, layout: draft.layout })
+                    change(
+                      {
+                        logo: draft.logo,
+                        background: draft.background,
+                        layout: draft.layout,
+                        signFont: draft.signFont,
+                      },
+                      key,
+                    )
                     close()
                   }}
                 >

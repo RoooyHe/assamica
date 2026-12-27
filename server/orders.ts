@@ -3,7 +3,7 @@ import { initBilling } from './billingSchema.ts'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID, randomBytes } from 'node:crypto'
-import { letter, purchaseSchema, quote } from '../lib/catalog.ts'
+import { enterpriseSheet, letter, purchaseSchema, quote } from '../lib/catalog.ts'
 import { current, initCatalog } from './catalog.ts'
 import { renderProofs } from './proofs.ts'
 import { readSupply, schedule } from './supply.ts'
@@ -43,6 +43,19 @@ recipient TEXT,status TEXT NOT NULL,attempts INTEGER DEFAULT 0,updated INTEGER N
       id TEXT NOT NULL REFERENCES orders(id), revision INTEGER NOT NULL,
       state TEXT NOT NULL, memo TEXT NOT NULL, updated INTEGER NOT NULL,
       PRIMARY KEY(id,revision)
+    );
+    CREATE TABLE IF NOT EXISTS tastingRounds (
+      id TEXT NOT NULL REFERENCES orders(id), round INTEGER NOT NULL, samples TEXT NOT NULL,
+      expires INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0, report TEXT,
+      selection INTEGER, supplement TEXT, synced INTEGER, PRIMARY KEY(id,round)
+    );
+    CREATE TABLE IF NOT EXISTS tastingInvites (
+      id TEXT NOT NULL, round INTEGER NOT NULL, role TEXT NOT NULL, token TEXT UNIQUE NOT NULL,
+      ballot TEXT, PRIMARY KEY(id,round,role), FOREIGN KEY(id,round) REFERENCES tastingRounds(id,round)
+    );
+    CREATE TABLE IF NOT EXISTS inquiryPlans (
+      id TEXT NOT NULL, revision INTEGER NOT NULL, plan TEXT NOT NULL,
+      PRIMARY KEY(id,revision), FOREIGN KEY(id,revision) REFERENCES followup(id,revision)
     );
     CREATE TABLE IF NOT EXISTS reservations (
       id TEXT NOT NULL REFERENCES orders(id), revision INTEGER NOT NULL,
@@ -173,7 +186,10 @@ function access(db: DatabaseSync, id: string) {
 }
 export function place(db: DatabaseSync, input: unknown) {
   const parsed = purchaseSchema.safeParse(input)
-  if (!parsed.success) return { error: '请检查茶品、文字、数量与联系方式。', code: 422 }
+  if (!parsed.success) {
+    const issue = parsed.error.issues.find((i) => i.code === 'custom' && i.path[1] === 'inquiry')
+    return { error: issue?.message ?? '请检查茶品、文字、数量与联系方式。', code: 422 }
+  }
   const { config, contact, key, expectedFen } = parsed.data
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -203,7 +219,15 @@ export function place(db: DatabaseSync, input: unknown) {
       return { error: '报价已更新，请刷新后重新核对。', code: 409 }
     }
     const id = 'AS-' + randomUUID().slice(0, 8).toUpperCase() + '-' + randomUUID().slice(0, 4).toUpperCase()
-    const delivery = schedule(book, readSupply(db, book), config, contact.date, !!contact.sample)
+    const delivery = schedule(book, readSupply(db, book), config, contact.date, !!contact.sample,
+      undefined, undefined, contact.inquiry?.reviewDate)
+    if (contact.inquiry?.mode === '开发新茶款') {
+      delivery.issues = ['新茶研发需先试饮定样，供量、报价及交期待确认']
+      delivery.eta = null
+      delivery.days = null
+      delivery.late = 0
+      delivery.stages = []
+    }
     const { supplyRevision, estimateDate } = parsed.data
     if ((supplyRevision !== undefined && delivery.revision !== supplyRevision) ||
         (estimateDate && delivery.start !== estimateDate)) {
@@ -220,7 +244,7 @@ export function place(db: DatabaseSync, input: unknown) {
     db.prepare('INSERT INTO orders VALUES(?,?,?,?)').run(
       id,
       key,
-      JSON.stringify({ request: parsed.data, estimate, delivery, deliveryText }),
+      JSON.stringify({ request: parsed.data, estimate, delivery, deliveryText, sheet: enterpriseSheet(config, contact, estimate) }),
       now,
     )
     db.prepare('INSERT INTO proofs VALUES(?,?,?)').run(id, proofs.inner, proofs.box)
