@@ -1,4 +1,7 @@
-export const states = ['待跟进', '跟进中', '已确认', '已关闭'] as const
+export const states = ['待跟进', '跟进中', '已确认', '已关闭', '已取消', '生产中', '已完工'] as const
+export function inactive(state: string) {
+  return state === '已关闭' || state === '已取消' || state === '已完工'
+}
 export type State = (typeof states)[number]
 export const mailLabels: Record<string, string> = {
   preview: '本地草稿',
@@ -17,30 +20,47 @@ export type Review = {
   created: number
   status: string
 }
-export type Summary = {
-  id: string
-  created: number
-  name: string
-  origin: string
-  lot: string
-  year: number
-  process: string
-  form: string
-  quantity: number
-  units: number
-  grams: number | null
-  unit: string
-  pack: string
+export type Summary = import('./billing.ts').Balance &
+  import('./invoices.ts').InvoiceTotals & {
+    pending: number | null
+    ongoing: number | null
+    recovery: number | null
+    freight: import('./shipping.ts').FreightStatus | null
+    available: number | null
+    shipped: number | null
+    received: number | null
+    id: string
+    created: number
+    name: string
+    origin: string
+    lot: string
+    year: number
+    process: string
+    form: string
+    quantity: number
+    units: number
+    grams: number | null
+    unit: string
+    pack: string
+    total: number
+    status: string
+    state: State
+    revision: number
+    originalCount: number
+    approval: Review['decision'] | null
+  }
+export type OrderPage = {
+  invoiceCounts: Record<string, number>
+  finance: import('./billing.ts').FinanceTotals
+  rows: Summary[]
   total: number
-  status: string
-  state: State
-  revision: number
-  originalCount: number
-  approval: Review['decision'] | null
+  freightCounts: Record<string, number>
+  serviceCounts: Record<string, number>
 }
-export type OrderPage = { rows: Summary[]; total: number }
 export type Log = { revision: number; updated: number; state: State; memo: string }
 export type Dashboard = {
+  earnings: import('./costs.ts').Earnings[]
+  unpriced: number
   days: number
   demo: boolean
   orders: number
@@ -53,6 +73,15 @@ export type Dashboard = {
   packs: { name: string; count: number }[]
 }
 export type Detail = Summary & {
+  invoices: import('./invoices.ts').InvoiceBook | null
+  billing: import('./billing.ts').Account | null
+  services: import('./service.ts').Case[]
+  shipping: import('./shipping.ts').Shipping | null
+  costs: import('./costs.ts').CostReport | null
+  materials: import('./costs.ts').MaterialMove[]
+  work: import('./production.ts').Work | null
+  locked: boolean
+  booking: import('./supply.ts').Booking | null
   originals: import('./customer.ts').Original[]
   reviews: Review[]
   body: string

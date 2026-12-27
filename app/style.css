@@ -15,6 +15,14 @@
   display: grid;
   gap: 10px;
 }
+.guideOrigin {
+  color: var(--green);
+  padding: 10px 12px;
+  background: var(--soft);
+  font-size: 13px;
+  border-radius: 8px;
+}
+.guideOrigin div { color: #995117 }
 .bookNotice button {
   color: var(--green);
   text-decoration: underline;
@@ -1126,6 +1134,7 @@ dialog a {
   }
   .studio footer {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom));
   }

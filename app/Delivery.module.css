@@ -1,0 +1,148 @@
+.strip,
+.report {
+  background: #edf5ee;
+  color: #1c5b42;
+  border-radius: 10px;
+}
+.strip {
+  width: 100%;
+  flex: 0 0 100%;
+  padding: 8px 10px;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.strip b {
+  margin-left: auto;
+  font-weight: 500;
+}
+.strip svg {
+  width: 17px;
+  height: 17px;
+}
+.strip[data-risk='true'],
+.report[data-risk='true'] {
+  background: #fcf1df;
+  color: #904719;
+}
+dialog.sheet {
+  font-size: 14px;
+  width: min(490px, 94vw);
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+}
+.controls,
+.controls label:last-child,
+.report > div,
+.row,
+.timeline span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.controls {
+  align-items: flex-end;
+  gap: 22px;
+}
+.controls label:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.controls input[type='date'] {
+  width: 100%;
+  display: block;
+  margin-top: 6px;
+  height: 42px;
+  appearance: none;
+}
+.controls label:last-child {
+  height: 42px;
+  white-space: nowrap;
+}
+.controls input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+.report {
+  padding: 15px 18px;
+  line-height: 1.8;
+}
+.report > div {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.report small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.timeline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 24px;
+}
+.timeline span {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+.timeline b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.options h3 {
+  font-size: 16px;
+}
+.row {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.row button {
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-weight: 600;
+  padding: 7px 12px;
+  flex: none;
+  border-radius: 8px;
+}
+.options p,
+.note {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+  line-height: 1.7;
+}
+.options em {
+  color: #994715;
+  font-style: normal;
+  margin-left: 6px;
+}
+.extend {
+  color: var(--green);
+  margin: 15px auto 0;
+}
+@media (max-width: 860px) {
+  .strip {
+    font-size: 12px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+}
+@media (max-width: 380px) {
+  dialog.sheet {
+    padding: 18px;
+  }
+  .timeline {
+    column-gap: 14px;
+  }
+  .controls {
+    gap: 12px;
+  }
+  .strip svg:last-child {
+    display: none;
+  }
+}

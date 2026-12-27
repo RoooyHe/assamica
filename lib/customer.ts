@@ -12,6 +12,10 @@ export type Original = {
 }
 export type Ticket = { id: string; tracking: string }
 export type Progress = {
+  invoices: import('./invoices.ts').InvoiceBook | null
+  billing: import('./billing.ts').Account | null
+  services: import('./service.ts').Case[]
+  shipping: import('./shipping.ts').Shipping | null
   id: string
   created: number
   total: number
@@ -20,6 +24,8 @@ export type Progress = {
   title: string
   pack: string
   state: string
+  work?: import('./production.ts').Counts
+  production?: { first: string; last: string; eta: string; demo: boolean }
   approval: string | null
   demo: boolean
   events: { label: string; at: number }[]

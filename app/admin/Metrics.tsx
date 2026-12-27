@@ -1,9 +1,63 @@
 import { useEffect, useState } from 'react'
 import type { Dashboard } from '../../lib/followup'
 import { money } from '../../lib/catalog'
+import { marginText, rate } from '../../lib/costs'
+import './costing.css'
 import { RefreshCw } from 'lucide-react'
 import './metrics.css'
 
+function EarningsPanel({ data }: { data: Dashboard }) {
+  const settled = data.earnings.filter((x) => !x.quoted)
+  const revenue = settled.reduce((s, x) => s + x.revenue, 0)
+  const profit = settled.reduce((s, x) => s + x.profit!, 0)
+  const waste = settled.reduce((s, x) => s + (x.waste ?? 0), 0)
+  return (
+    <section className="earnings">
+      <h3>完工订单毛利</h3>
+      <p className="sub">
+        按订单提交日筛选。汇总仅含已录成本及成交金额的 {settled.length} 单，另有{' '}
+        {data.earnings.length - settled.length} 单按报价测算、{data.unpriced} 单待补录成本。
+      </p>
+      <div className="profitGrid">
+        <span>
+          扣除退款后收入<b>{money(revenue)}</b>
+        </span>
+        <span>
+          损耗成本<b>{money(waste)}</b>
+        </span>
+        <span>
+          订单毛利<b className={profit < 0 ? 'costRisk' : ''}>{money(profit)}</b>
+        </span>
+        <span>
+          综合毛利率<b>{marginText(rate(profit, revenue))}</b>
+        </span>
+      </div>
+      {!!data.earnings.length && (
+        <div className="earningsList">
+          <div>
+            {['订单', '金额', '预估成本', '实际成本', '其中损耗', '毛利', '毛利率'].map((v) => (
+              <span key={v}>{v}</span>
+            ))}
+          </div>
+          {data.earnings.map((o) => (
+            <div key={o.id}>
+              <span>
+                {o.id}
+                <small>{o.quoted ? '按报价测算' : '已录成交额'}</small>
+              </span>
+              <span>{money(o.revenue)}</span>
+              <span>{o.estimate == null ? '—' : money(o.estimate)}</span>
+              <span>{money(o.actual!)}</span>
+              <span>{money(o.waste ?? 0)}</span>
+              <b className={o.profit! < 0 ? 'costRisk' : ''}>{money(o.profit!)}</b>
+              <span>{marginText(o.rate)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
 export default function Metrics({ token }: { token: string }) {
   const [days, span] = useState(30),
     [demo, preview] = useState(false),
@@ -17,11 +71,7 @@ export default function Metrics({ token }: { token: string }) {
     fail(false)
     mark(null)
     fetch(
-      (process.env.NEXT_PUBLIC_BASE_PATH || '') +
-        '/api/admin/orders?stats=' +
-        days +
-        '&demo=' +
-        Number(demo),
+      (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/admin/orders?stats=' + days + '&demo=' + Number(demo),
       {
         headers: token ? { Authorization: 'Bearer ' + token } : {},
         cache: 'no-store',
@@ -81,6 +131,7 @@ export default function Metrics({ token }: { token: string }) {
               </section>
             ))}
           </div>
+          <EarningsPanel data={data} />
           <section className="trend">
             <div>
               <h3>每日询价单量</h3>

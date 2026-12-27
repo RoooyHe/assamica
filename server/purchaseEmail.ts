@@ -12,6 +12,7 @@ import {
 } from '../lib/catalog.ts'
 
 type Order = {
+  deliveryText?: string
   request: { config: Config; contact: Contact }
   estimate: ReturnType<typeof quote>
 }
@@ -121,6 +122,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     ['采购人', contact.name],
     ['联系方式', contact.address],
     ['备注', contact.note || '无'],
+    ...(order.deliveryText ? [['供货测算', order.deliveryText]] : []),
   ]
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

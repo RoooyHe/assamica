@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { mailLabels, type Detail, type Review } from '../../lib/followup'
+import { inactive, mailLabels, type Detail, type Review } from '../../lib/followup'
 export type Decision = Pick<Review, 'reason' | 'decision' | 'sample'>
 export function Approval({
   order,
@@ -19,7 +19,7 @@ export function Approval({
   return (
     <details className="approval" open={!!last}>
       <summary>打样审批　{last?.decision ?? '未送审'}</summary>
-      {order.state !== '已关闭' && last?.decision !== '已通过' && (
+      {!inactive(order.state) && last?.decision !== '已通过' && (
         <>
           <p className="sub">
             {order.status === 'preview' ? '演示单仅记录审批。' : '启用发信时，审批状态将通知厂家。'}

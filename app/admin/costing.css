@@ -1,0 +1,142 @@
+.rateCard,
+.orderCosts,
+.factoryLoss {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 15px;
+  margin: 16px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.rateCard {
+  background: #f4f8f4;
+  margin-top: 24px;
+  font-size: 15px;
+}
+.rateCard summary,
+.orderCosts summary,
+.factoryLoss summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+.orderCosts p,
+.factoryLoss p {
+  margin-top: 6px;
+  color: var(--quiet);
+  line-height: 1.65;
+}
+.orderCosts article,
+.factoryLoss article,
+.orderCosts details {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.profitGrid,
+.costPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.profitGrid {
+  padding: 12px;
+  background: #eef5ef;
+  color: #4c6558;
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.profitGrid b {
+  color: var(--green);
+  display: block;
+  font-size: 16px;
+}
+.factory .costRisk {
+  color: #a64d1a;
+}
+.orderCosts form,
+.factoryLoss[open] {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.orderCosts form {
+  margin-top: 6px;
+}
+.factory .orderCosts input,
+.factory .factoryLoss input,
+.factory .factoryLoss select {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  padding: 8px 9px;
+  margin-top: 5px;
+}
+.factory .factoryLoss select {
+  appearance: auto;
+}
+.factoryLoss[open] > * + * {
+  margin-top: 10px;
+}
+.factoryLoss[open] .primary {
+  margin-top: 12px;
+}
+.factory .orderCosts label,
+.factory .factoryLoss label {
+  font-size: 12px;
+  color: var(--quiet);
+  display: block;
+}
+.factory .orderCosts .primary,
+.factory .factoryLoss .primary {
+  margin: 0;
+  min-height: 38px;
+  width: 100%;
+}
+.costLog {
+  max-height: 180px;
+  overflow: auto;
+}
+.earningsList {
+  overflow: auto;
+  max-height: 365px;
+  margin-top: 15px;
+}
+.earningsList > div {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(6, 1fr);
+  gap: 12px;
+  min-width: 780px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--edge);
+  padding: 12px 5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.earningsList > div:first-child {
+  font-weight: 600;
+  background: #eff4ef;
+  position: sticky;
+  top: 0;
+}
+.earningsList small {
+  display: block;
+  color: var(--quiet);
+}
+.metrics .earnings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.earnings .profitGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 13px;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .earnings .profitGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

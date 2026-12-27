@@ -1,0 +1,132 @@
+.bar {
+  border: 1px solid #d5e1d7;
+  border-radius: 12px;
+  background: #fff;
+  padding: 15px 18px;
+  margin: 0 0 18px;
+  color: #194834;
+  font-size: 13px;
+  display: grid;
+  gap: 12px;
+}
+.top,
+.top b,
+.progress,
+.parts > div,
+.ledger article {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.top {
+  flex-wrap: wrap;
+}
+.top b {
+  font-size: 15px;
+}
+.bar .top > button {
+  padding: 6px 12px;
+  color: #894913;
+  background: #fbefdb;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.bar .top > button[aria-pressed='true'] {
+  background: #884815;
+  color: white;
+}
+.top details {
+  margin-left: auto;
+}
+.top summary {
+  cursor: pointer;
+}
+.top form,
+.ledger article {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ledger article {
+  border-top: 1px solid #dce7df;
+  padding-top: 10px;
+}
+.totals,
+.split {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.split {
+  grid-template-columns: 1fr 1fr;
+}
+.split label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bar .split input {
+  width: 100%;
+}
+.totals span {
+  display: grid;
+  gap: 4px;
+  color: #577163;
+  font-size: 12px;
+}
+.totals b {
+  font-size: 17px;
+  color: #164936;
+  overflow-wrap: anywhere;
+}
+.bar small {
+  font-size: 12px;
+  color: #69746d;
+}
+.progress progress {
+  width: 100%;
+  min-width: 0;
+  accent-color: #286446;
+  height: 10px;
+  flex: 1;
+}
+.parts {
+  display: grid;
+  gap: 7px;
+}
+.parts div span {
+  margin-left: auto;
+}
+.parts div small {
+  min-width: 5em;
+  text-align: right;
+}
+.warn {
+  color: #904714;
+}
+.image img {
+  width: 100%;
+  height: auto;
+  max-height: 250px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.image[aria-pressed='true'] img {
+  max-height: none;
+  cursor: zoom-out;
+}
+@media (max-width: 810px) {
+  .totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 15px;
+  }
+  .top details {
+    margin-left: 0;
+  }
+  .totals b {
+    font-size: 14px;
+  }
+  .bar {
+    padding: 13px;
+  }
+}

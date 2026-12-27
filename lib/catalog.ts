@@ -298,6 +298,7 @@ export const contactSchema = z
           (/^\+?[\d ()-]{7,25}$/.test(v) && v.replace(/\D/g, '').length >= 7),
       ),
     date: z.union([z.literal(''), z.iso.date()]),
+    sample: z.boolean().optional(),
     note: z.string().trim().max(300),
   })
   .strict()
@@ -308,6 +309,8 @@ export const purchaseSchema = z
     contact: contactSchema,
     confirmed: z.literal(true),
     expectedFen: z.number().int().positive(),
+    supplyRevision: z.number().int().nonnegative().optional(),
+    estimateDate: z.iso.date().optional(),
     edition: z.string(),
     key: z.uuid(),
   })

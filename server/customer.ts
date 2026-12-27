@@ -1,6 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual } from 'node:crypto'
 import sharp from 'sharp'
+import { inactive } from '../lib/followup.ts'
+import { reserved } from './reservations.ts'
+import { counts, lastBooking } from './production.ts'
+import { shipping } from './shipping.ts'
+import { cases } from './service.ts'
+import { account } from './billing.ts'
+import { invoiceBook } from './invoices.ts'
 import { originalLimit, type Progress, type Original, type Slot } from '../lib/customer.ts'
 
 export function allowed(db: DatabaseSync, id: string, code: string) {
@@ -34,6 +41,12 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
     .get(id)
   if (!order) return null
   const history = db.prepare('SELECT state,updated FROM followup WHERE id=? ORDER BY revision').all(id)
+  const work = counts(db, id)
+  const booking = reserved(db, id) ?? (work.completed === order.quantity ? lastBooking(db, id) : null)
+  const unit = order.grams ? (order.boxed ? '盒' : '包') : '套'
+  const batches = db
+    .prepare("SELECT quantity,created FROM productionMoves WHERE id=? AND action='完工' ORDER BY revision")
+    .all(id)
   const samples = db.prepare('SELECT decision,created FROM reviews WHERE id=? ORDER BY seq').all(id)
   const state = String(history.at(-1)?.state ?? '待跟进'),
     approval = samples.length ? String(samples.at(-1)!.decision) : null
@@ -42,6 +55,7 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
   if (order.boxed) slots.push('box')
   const events = [
     { label: '采购单已保存', at: Number(order.created) },
+    ...batches.map((b) => ({ label: '本批完工 ' + b.quantity + ' ' + unit, at: Number(b.created) })),
     ...history
       .filter((h, i) => h.state !== (history[i - 1]?.state ?? '待跟进'))
       .map((h) => ({ label: String(h.state), at: Number(h.updated) })),
@@ -49,20 +63,32 @@ export function progress(db: DatabaseSync, id: string): Progress | null {
   ].sort((a, b) => b.at - a.at)
   return {
     id,
+    shipping:shipping(db,id),
+    invoices:invoiceBook(db,id),
+    billing:account(db,id),
+    services:cases(db,id),
     created: Number(order.created),
     total: Number(order.total),
     quantity: Number(order.quantity),
     title: String(order.title),
-    pack:
-      String(order.boxed ? order.gift : order.form) + (order.grams ? ' · ' + order.grams + ' g/包' : ''),
-    purchaseUnit: order.grams ? (order.boxed ? '盒' : '包') : '套',
+    pack: String(order.boxed ? order.gift : order.form) + (order.grams ? ' · ' + order.grams + ' g/包' : ''),
+    purchaseUnit: unit,
+    work: booking || work.issued ? work : undefined,
     state,
+    production: booking
+      ? {
+          first: booking.slots[0].date,
+          last: booking.slots.at(-1)!.date,
+          eta: booking.eta!,
+          demo: booking.demo,
+        }
+      : undefined,
     approval,
     demo: order.status === 'preview',
     events,
     slots,
     originals: originals(db, id),
-    editable: state !== '已关闭' && (!approval || approval === '需修改'),
+    editable: !inactive(state) && !work.issued && (!approval || approval === '需修改'),
   }
 }
 

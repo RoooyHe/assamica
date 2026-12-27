@@ -223,6 +223,74 @@
 .factory .pricing {
   max-width: 780px;
 }
+.factory .supplyForm fieldset,
+.factory .modelSettings fieldset {
+  padding: 0;
+  margin: 0 0 24px;
+  min-width: 0;
+  border: 0;
+}
+.factory .supplyForm .sub { line-height: 1.7; margin-top: 8px; }
+.factory .supplyForm fieldset { margin: 0; }
+.factory .supplyForm .fields label { overflow-wrap: anywhere; align-content: end; }
+.factory .supplyForm input { min-width: 0; width: 100%; }
+.supplyForm small { color: var(--quiet); font-size:12px; font-weight:400; }
+.supplyForm .shortStock { color:#a24617; }
+.scheduleBoard { border-bottom: 1px solid var(--edge); padding-bottom:20px; }
+.scheduleBoard h3 { display:flex; align-items:center; justify-content:space-between; }
+.scheduleBoard summary { font-size:14px; cursor:pointer; color:var(--green); margin-top:12px; }
+.scheduleScroll { max-height:245px; overflow:auto; font-size:13px; margin-top:10px; }
+.scheduleScroll table { width:100%; border-collapse:collapse; text-align:left; font-size:clamp(11px,2.8vw,14px); }
+.scheduleScroll th { position:sticky; top:0; background:var(--soft); font-weight:500; }
+.scheduleScroll th,.scheduleScroll td,.scheduleScroll p { padding:9px 5px; border-bottom:1px solid var(--edge); }
+.scheduleScroll progress { display:block; width:95%; margin-top:3px; height:7px; accent-color:var(--green); }
+.factory .modelSettings label {
+  display: grid;
+  gap: 7px;
+  margin: 20px 0 6px;
+  font-weight: 500;
+}
+.modelSettings small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 6px;
+  font-size: 13px;
+}
+.factory .modelSettings .modelCheck,
+.modelActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.factory .modelCheck input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.modelKey {
+  position: relative;
+}
+.factory .modelKey input {
+  padding-right: 46px;
+}
+.modelKey button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 42px;
+  width: 42px;
+  color: var(--quiet);
+}
+.factory .modelActions {
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+  flex-wrap: wrap;
+}
+.factory .pricing .modelActions button {
+  margin: 0;
+  padding-inline: 14px;
+}
 .factory .pricing h3:not(:first-child) {
   margin-top: 35px;
 }
@@ -329,8 +397,8 @@
   .factory .pricing {
     padding: 20px;
   }
-  .factory td,
-  .factory th {
+  .scrollTable td,
+  .scrollTable th {
     padding: 10px 14px;
   }
   .factory .toolbar .secondary {
@@ -339,7 +407,7 @@
   .factory .login {
     margin: 10vw 5vw;
   }
-  .factory thead {
+  .scrollTable thead {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
@@ -350,12 +418,12 @@
     border: 0;
     background: none;
   }
-  .factory table,
-  .factory tbody {
+  .scrollTable table,
+  .scrollTable tbody {
     display: block;
     white-space: normal;
   }
-  .factory tr {
+  .scrollTable tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px 16px;
@@ -365,51 +433,51 @@
     border-radius: 12px;
     margin-bottom: 12px;
   }
-  .factory td {
+  .scrollTable td {
     display: block;
     padding: 0;
     border: 0;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .factory td:nth-child(2) {
+  .scrollTable td:nth-child(2) {
     text-align: right;
     grid-row: 1;
     grid-column: 2;
   }
-  .factory td:nth-child(3)::before,
-  .factory td:nth-child(4)::before,
-  .factory td:nth-child(5)::before,
-  .factory td:nth-child(6)::before {
+  .scrollTable td:nth-child(3)::before,
+  .scrollTable td:nth-child(4)::before,
+  .scrollTable td:nth-child(5)::before,
+  .scrollTable td:nth-child(6)::before {
     display: inline-block;
     color: var(--quiet);
     margin-right: 6px;
     font-size: 12px;
   }
-  .factory td:nth-child(3)::before {
+  .scrollTable td:nth-child(3)::before {
     content: '海拔';
   }
-  .factory td:nth-child(4)::before {
+  .scrollTable td:nth-child(4)::before {
     content: '树龄';
   }
-  .factory td:nth-child(5)::before {
+  .scrollTable td:nth-child(5)::before {
     content: '饼茶';
   }
-  .factory td:nth-child(6)::before {
+  .scrollTable td:nth-child(6)::before {
     content: '散茶 / 100 g';
   }
-  .factory td:nth-child(n + 7) {
+  .scrollTable td:nth-child(n + 7) {
     border-top: 1px solid var(--edge);
     padding-top: 12px;
   }
-  .factory td .btns {
+  .scrollTable td .btns {
     justify-content: flex-end;
     gap: 16px;
   }
-  .factory td .btns button {
+  .scrollTable td .btns button {
     min-height: 32px;
   }
-  .factory td .btns svg {
+  .scrollTable td .btns svg {
     display: none;
   }
   .factory .sale {
@@ -468,5 +536,15 @@
   .styleBody canvas {
     width: 145px;
     margin: auto;
+  }
+}
+@media (max-width: 455px) {
+  .factory .factoryTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .factory .factoryTabs button {
+    padding-block: 10px;
   }
 }

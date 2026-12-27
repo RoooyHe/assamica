@@ -57,6 +57,10 @@ import DrawerGrip from './DrawerGrip'
 import Templates from './Templates'
 import Preview from './Preview'
 import Customer from './Customer'
+import Advisor, { AdvisorButton } from './Advisor'
+import { notes, type Selection } from '../lib/advisor'
+import DeliveryCheck, { useDelivery } from './Delivery'
+import { adjust, deliverySummary } from '../lib/supply'
 import PlanCode from './PlanCode'
 import type { Ticket } from '../lib/customer'
 import './customer.css'
@@ -278,7 +282,32 @@ function Editor({
     </>
   )
 }
-export default function Configurator({ live, catalog }: { live: boolean; catalog: Catalog }) {
+export default function Configurator({
+  live,
+  catalog,
+  advisorOnline,
+  selection,
+  entry,
+}: {
+  live: boolean
+  catalog: Catalog
+  advisorOnline: boolean
+  selection?: Selection
+  entry?: 'plans' | 'customer' | 'advisor'
+}) {
+  const [advising, setAdvising] = useState(entry === 'advisor')
+  const [guideNeeds, setGuideNeeds] = useState(selection?.needs)
+  const [modelEnabled, setModelEnabled] = useState(advisorOnline)
+  const [session, setSession] = useState(0)
+  function closeAdvisor() {
+    setAdvising(false)
+    setExpanded(step === 3)
+  }
+  function resetAdvisor() {
+    setGuideNeeds(undefined)
+    closeAdvisor()
+    setSession((s) => s + 1)
+  }
   const [expanded, setExpanded] = useState(false)
   const [editingSecond, editSecond] = useState(false)
   const [makingPdf, makePdf] = useState(false)
@@ -288,28 +317,30 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
   const processes = [...new Set(lots.map((l) => l.process))]
   const origins = [...new Set(lots.map((l) => l.origin))]
   const years = [...new Set(lots.map((l) => l.year))].sort((a, b) => a - b)
-  const [draft, setDraft] = useState(() => initial(catalog)),
+  const [draft, setDraft] = useState(() => selection?.draft ?? initial(catalog)),
     [step, setStep] = useState(0),
-    [view, show] = useState<View>('all')
+    [view, show] = useState<View>(selection?.view ?? 'all')
   const [notice, tell] = useState(''),
     [saved, setSaved] = useState<Saved[]>([])
-  const [contact, setContact] = useState<Contact>(blank),
+  const [contact, setContact] = useState<Contact>(selection?.contact ?? blank),
     [busy, wait] = useState(false)
   const [receipt, done] = useState<Receipt | null>(null),
     [error, report] = useState('')
   const [ticket, startTicket] = useState<Ticket | null>(null)
-  const [modal, setModal] = useState<'customer' | 'plans' | 'fees' | 'email' | null>(null)
+  const [modal, setModal] = useState<'customer' | 'plans' | 'fees' | 'email' | null>(
+    entry === 'plans' || entry === 'customer' ? entry : null,
+  )
   const panel = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null)
   const intent = useRef({ key: '', body: '' })
-  const [amount, setAmount] = useState('20')
+  const [amount, setAmount] = useState(String(draft.quantity))
   useEffect(() => {
     if (notice) panel.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center' })
   }, [notice])
   useEffect(() => {
-    setExpanded(step === 3)
+    setExpanded(step === 3 || advising)
     panel.current?.scrollTo(0, 0)
-  }, [step])
+  }, [step, advising])
   const config = useMemo(() => active(draft), [draft]),
     { form, inner, gift, quantity } = config
   const { pack, lot, second, total, lines, edition, units } = quote(config, book),
@@ -370,6 +401,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     }
   }
   const correct = Number.isInteger(+amount) && +amount >= 10 && +amount <= 500
+  const delivery = useDelivery(config, contact, edition, correct && !latest)
   const summary = (
     <div className="orderContents">
       {(second ? [lot, second] : [lot]).map((batch, i) => (
@@ -447,6 +479,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     })
     if (!response.ok) return
     const next: Catalog = await response.json()
+    setModelEnabled(response.headers.get('X-Advisor-Enabled') === '1')
     if (next.edition !== book.edition) setLatest(next)
   }
   useEffect(() => {
@@ -535,6 +568,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       tell('已匹配可售批次 ' + match.id + '，请核对产地、年份和工艺。')
   }
   function go(i: number) {
+    closeAdvisor()
     if (!correct) {
       tell('采购数量需为 10 到 500 之间的整数。')
       return
@@ -632,7 +666,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     if (busy) return
     wait(true)
     report('')
-    const body = JSON.stringify({ config, contact, expectedFen: total, edition, confirmed: true })
+    const body = JSON.stringify({ config, contact, expectedFen: total, edition, confirmed: true,
+      supplyRevision: delivery.data?.revision, estimateDate: delivery.data?.start })
     if (intent.current.body !== body) intent.current = { key: crypto.randomUUID(), body }
     try {
       const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/orders', {
@@ -643,7 +678,10 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       const data = await response.json()
       if (!response.ok) {
         report(data.error || '暂时无法提交，请重试。')
-        if (response.status === 409) await refresh()
+        if (response.status === 409) {
+          delivery.retry()
+          await refresh()
+        }
       } else done(data)
     } catch {
       report('网络异常，请重试，当前订单不会重复创建。')
@@ -651,7 +689,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       wait(false)
     }
   }
-  const field = (label: string, key: keyof Contact, placeholder: string, limit: number) => (
+  const field = (label: string, key: Exclude<keyof Contact, 'sample'>, placeholder: string, limit: number) => (
     <label className="field">
       {label}
       <input
@@ -669,7 +707,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
   return (
     <main className="studio" data-expanded={expanded}>
       <header>
-        <Brand />
+        <a href="#home" aria-label="返回添茶首页" style={{ textDecoration: 'none' }}><Brand /></a>
         <nav aria-label="定制步骤">
           {steps.map((t, i) => (
             <button key={t} aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
@@ -713,12 +751,48 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         <aside className="configPane" aria-label="定制选项">
           <DrawerGrip expanded={expanded} set={setExpanded} />
           <div className="panel" id="options" ref={panel}>
-            <div className="content" data-sachets={form === 'loose' && step === 0}>
+            <Advisor
+              key={session}
+              initialNeeds={session === 0 ? selection?.needs : undefined}
+              open={advising}
+              online={modelEnabled}
+              book={book}
+              draft={draft}
+              contact={contact}
+              view={view}
+              stale={!!latest}
+              close={closeAdvisor}
+              apply={(next) => {
+                setGuideNeeds(next.needs)
+                setDraft(next.draft)
+                setContact(next.contact)
+                setAmount(String(next.draft.quantity))
+                editSecond(false)
+                show(next.view)
+                tell('')
+              }}
+            />
+            <div hidden={advising} className="content" data-sachets={form === 'loose' && step === 0}>
               <div className="stepHeading">
                 <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
-                <span>0{step + 1} / 04</span>
+                <AdvisorButton
+                  onClick={() => {
+                    setAdvising(true)
+                    refresh().catch(() => {})
+                    setExpanded(true)
+                    panel.current?.scrollTo(0, 0)
+                  }}
+                />
               </div>
               {!modal && updateMessage}
+              {step === 0 && selection && guideNeeds && session === 0 && (
+                <div className="guideOrigin">
+                  {guideNeeds.purpose} · 已带入导购方案，可继续调整
+                  {guideNeeds.total && total > Math.round(guideNeeds.total * 100) && (
+                    <div>当前超出预算 {money(total - Math.round(guideNeeds.total * 100))}</div>
+                  )}
+                </div>
+              )}
               {step === 0 && (
                 <>
                   <div className="field">
@@ -1017,6 +1091,32 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             </div>
           </div>
           <footer>
+            <DeliveryCheck
+              status={delivery}
+              contact={contact}
+              needs={guideNeeds}
+              total={total}
+              disabled={!!latest || !correct}
+              onDate={(date) => setContact({ ...contact, date })}
+              onSample={(sample) => {
+                const prior = notes(guideNeeds ?? {}, false)
+                const next = { ...guideNeeds, sample }
+                const note = prior && contact.note.endsWith(prior)
+                  ? contact.note.slice(0, -prior.length) + notes(next, false)
+                  : contact.note
+                setGuideNeeds(next)
+                setContact({ ...contact, sample, note })
+              }}
+              onApply={(patch) => {
+                const next = adjust(draft, patch)
+                setDraft(next)
+                setAmount(String(next.quantity))
+                editSecond(false)
+                show(active(next).gift ? 'open' : 'inner')
+                closeAdvisor()
+                tell('')
+              }}
+            />
             <div className="bill">
               <div className="figure">
                 <span>预估总价</span>
@@ -1028,13 +1128,19 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
               </button>
             </div>
             <div className="actions">
-              {step > 0 && (
+              {step > 0 && !advising && (
                 <button aria-label="上一步" className="back" onClick={() => go(step - 1)}>
                   <ArrowLeft />
                 </button>
               )}
-              <Button size="lg" className="primary" onClick={() => (step === 3 ? check() : go(step + 1))}>
-                {step === 3 ? (
+              <Button
+                size="lg"
+                className="primary"
+                onClick={() => (advising ? go(3) : step === 3 ? check() : go(step + 1))}
+              >
+                {advising ? (
+                  '核对采购需求'
+                ) : step === 3 ? (
                   '预览采购邮件'
                 ) : (
                   <>
@@ -1105,6 +1211,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                       (!d.cake.second || lots.some((l) => l.id === d.cake.second))
                     setDraft(inStock ? d : { ...d, cake: { ...d.cake, second: '' }, lot: lots[0].id })
                     setAmount(String(d.quantity))
+                    resetAdvisor()
                     setStep(0)
                     show(d[d.form].boxed ? 'all' : 'inner')
                     setModal(null)
@@ -1181,6 +1288,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                   startTicket({ id: receipt.id, tracking: receipt.tracking })
                   done(null)
                   setContact(blank)
+                  resetAdvisor()
                   intent.current = { key: '', body: '' }
                   go(0)
                   setModal('customer')
@@ -1199,6 +1307,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                   setModal(null)
                   done(null)
                   setContact(blank)
+                  resetAdvisor()
                   go(0)
                   intent.current = { key: '', body: '' }
                 }}
@@ -1220,6 +1329,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                   {contact.name}　{contact.address}
                 </p>
                 <p>期望交期　{contact.date || '待商定'}</p>
+                <p>{delivery.data ? deliverySummary(delivery.data, contact.date, !!contact.sample)
+                  : delivery.error ? '暂时无法测算交期，提交后由厂家确认。' : '正在核对交期…'}</p>
                 {contact.note && <p>备注　{contact.note}</p>}
               </div>
               <Accordion type="single" collapsible className="folds" defaultValue="spec">
@@ -1236,7 +1347,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                 {gift ? '及盒面' : ''}效果校样。
                 {live ? '确认后将向厂家提交采购需求与联系方式。' : '演示模式，仅保存采购单及邮件草稿。'}
               </p>
-              <button className="primary" disabled={busy || !!latest} onClick={submit}>
+              <button className="primary" disabled={busy || !!latest || (!delivery.data && !delivery.error)} onClick={submit}>
                 <Mail />
                 {busy ? '提交中…' : live ? '发送采购单给厂家' : '确认并保存采购单'}
               </button>

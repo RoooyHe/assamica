@@ -2,6 +2,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { ArrowLeft, ChevronRight, RefreshCw, Trash2, Upload, Check } from 'lucide-react'
 import { money } from '../lib/catalog'
+import { DeliveryProgress } from './Shipping'
+import { BuyerService } from './Service'
+import { BuyerBilling } from './Billing'
+import Invoices from './Invoices'
 import { type Ticket, type Progress, type Slot, slotNames, originalLimit } from '../lib/customer'
 const cache = 'assamica:orders:1'
 const time = (n: number) =>
@@ -30,6 +34,69 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
     [error, fail] = useState(''),
     [notice, note] = useState('')
   const container = useRef<HTMLDivElement>(null)
+  const [offline, setOffline] = useState(false)
+  const [receiptMessage, setReceiptMessage] = useState('')
+  async function service(
+    body: FormData | { num: number; carrier: string; waybill: string },
+    mode: 'billing' | 'service' | 'invoice' = 'service',
+  ) {
+    if (busy) return '正在处理，请稍候。'
+    wait(true)
+    setReceiptMessage('')
+    try {
+      const form = body instanceof FormData
+      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/customer?' + mode + '=1', {
+        method: form ? 'POST' : 'PATCH',
+        headers: {
+          Authorization: 'Bearer ' + ticket.tracking,
+          'X-Order': ticket.id,
+          ...(form ? {} : { 'Content-Type': 'application/json' }),
+        },
+        body: form ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(60000),
+      })
+      const result = await res.json()
+      if (!res.ok) return result.error || '请刷新核对订单状态。'
+      show(result)
+      setOffline(false)
+      return ''
+    } catch {
+      return '网络异常，请刷新核对订单状态。'
+    } finally {
+      wait(false)
+    }
+  }
+  async function receive(seq: number) {
+    if (busy) return false
+    wait(true)
+    setReceiptMessage('')
+    try {
+      const result = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/customer', {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer ' + ticket.tracking,
+          'X-Order': ticket.id,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ seq }),
+        signal: AbortSignal.timeout(12000),
+      })
+      const data = await result.json()
+      if (!result.ok) {
+        setReceiptMessage(data.error || '确认失败，请刷新核对。')
+        return false
+      }
+      show(data)
+      setOffline(false)
+      setReceiptMessage('已确认收到包裹 ' + seq + '。')
+      return true
+    } catch {
+      setReceiptMessage('网络异常，请刷新核对收货状态。')
+      return false
+    } finally {
+      wait(false)
+    }
+  }
   function store(next: Ticket[]) {
     try {
       localStorage.setItem(cache, JSON.stringify(next))
@@ -79,6 +146,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
         return
       }
       set({ id, tracking })
+      setOffline(false)
       show(data)
       if (file) note('原稿已保存，厂家可下载最新版本。')
       else container.current?.closest('dialog')?.scrollTo(0, 0)
@@ -91,6 +159,40 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   useEffect(() => {
     if (initial) void load(initial)
   }, [])
+  // Silent refresh never moves the scroll position or races an upload/ticket switch.
+  useEffect(() => {
+    if (!order?.id || busy) return
+    let running: AbortController | undefined
+    async function poll() {
+      if (document.hidden || running) return
+      const request = (running = new AbortController())
+      try {
+        const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/customer', {
+          method: 'POST',
+          cache: 'no-store',
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
+          headers: { Authorization: 'Bearer ' + ticket.tracking, 'X-Order': ticket.id },
+        })
+        if (!response.ok) throw Error()
+        const latest = await response.json()
+        if (!request.signal.aborted) {
+          show(latest)
+          setOffline(false)
+        }
+      } catch {
+        if (!request.signal.aborted) setOffline(true)
+      } finally {
+        running = undefined
+      }
+    }
+    const timer = setInterval(poll, 3000)
+    document.addEventListener('visibilitychange', poll)
+    return () => {
+      clearInterval(timer)
+      running?.abort()
+      document.removeEventListener('visibilitychange', poll)
+    }
+  }, [busy, order?.id, ticket.id, ticket.tracking])
   const savedHere = saved.some((s) => s.id === ticket.id)
   return (
     <div className="client" ref={container}>
@@ -101,6 +203,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
               disabled={busy}
               onClick={() => {
                 show(null)
+                setReceiptMessage('')
                 set(empty)
                 note('')
                 fail('')
@@ -120,15 +223,37 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
             </small>
             <h3>
               {order.title}
-              <span>{order.state}</span>
+              <span>{order.state === '已关闭' ? order.state : (order.shipping?.status ?? order.state)}</span>
             </h3>
             <p>
               {order.pack} · {order.quantity} {order.purchaseUnit}　预估 {money(order.total)}
             </p>
+            {order.work && (
+              <div className="buyerProduction" aria-live="polite">
+                <b>生产进度 · {Math.floor((order.work.completed * 100) / order.quantity)}%</b>
+                <progress aria-label="生产进度" value={order.work.completed} max={order.quantity} />
+                <span>
+                  已完工 {order.work.completed} / {order.quantity} {order.purchaseUnit}
+                </span>
+                {order.state === '生产中' && (
+                  <span>
+                    {' '}
+                    · 在制 {order.work.issued - order.work.completed} {order.purchaseUnit}
+                  </span>
+                )}
+              </div>
+            )}
+            <small role="status">{offline ? '自动刷新暂时中断，正在重试…' : '订单进度每 3 秒自动刷新'}</small>
+            {order.production && order.shipping?.status !== '已收货' && (
+              <p>
+                {order.production.demo && '示例 · '}生产排期 {order.production.first}
+                {order.production.last !== order.production.first && ' 至 ' + order.production.last}
+                <br />
+                预计 {order.production.eta} 到货
+              </p>
+            )}
             <button
-              onClick={() =>
-                store(savedHere ? saved.filter((s) => s.id !== ticket.id) : [ticket, ...saved])
-              }
+              onClick={() => store(savedHere ? saved.filter((s) => s.id !== ticket.id) : [ticket, ...saved])}
             >
               {savedHere ? (
                 <>
@@ -147,9 +272,34 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
                 aria-label="本单查询码"
                 onFocus={(e) => e.target.select()}
               />
-              <small>请妥善保管，持有单号和查询码即可管理原稿。</small>
+              <small>请妥善保管，持有单号和查询码即可查看凭证和发票、管理原稿、确认收货及办理售后。</small>
             </details>
           </section>
+          {order.billing && (
+            <BuyerBilling
+              key={order.id + '-billing'}
+              data={order.billing}
+              ticket={ticket}
+              busy={busy}
+              send={(form) => service(form, 'billing')}
+            />
+          )}
+          {order.invoices && (
+            <Invoices
+              key={order.id + '-invoice'}
+              book={order.invoices}
+              access={{ id: order.id, admin: false, token: ticket.tracking }}
+              busy={busy}
+              save={(form) => service(form, 'invoice')}
+            />
+          )}
+          {receiptMessage && <p role="status">{receiptMessage}</p>}
+          {order.shipping && (order.state !== '已关闭' || order.shipping.shipped > 0) && (
+            <DeliveryProgress data={order.shipping} unit={order.purchaseUnit} busy={busy} receive={receive} />
+          )}
+          {!!order.shipping?.received && (
+            <BuyerService key={order.id} order={order} ticket={ticket} busy={busy} send={service} />
+          )}
           <h3>订单进度</h3>
           <div className="buyerEvents">
             {order.events.map((e, i) => (
@@ -192,7 +342,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
       ) : (
         <>
           <p className="muted">
-            输入提交后获得的采购单号和查询码，查看进度或交付印刷原稿。请勿在公用设备保存查询码。
+            输入采购单号和查询码，可查进度、交付原稿、确认收货或申请售后。请勿在公用设备保存查询码。
           </p>
           <form
             onSubmit={(e) => {

@@ -1,0 +1,445 @@
+'use client'
+import dynamic from 'next/dynamic'
+import Image from 'next/image'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bookmark,
+  Box,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  ClipboardCheck,
+  Layers,
+  PackageOpen,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import Brand from './Brand'
+import { money, purchaseUnit, materials, type Catalog } from '../lib/catalog'
+import { guide, occasions, type Brief, type Occasion } from '../lib/guide'
+import type { Selection } from '../lib/advisor'
+import { useDelivery } from './Delivery'
+import { verdict } from '../lib/supply'
+import styles from './Storefront.module.css'
+
+const Studio = dynamic(() => import('./Configurator'), {
+  loading: () => <div className="emptyStore">正在打开 3D 选配器…</div>,
+})
+const root = process.env.NEXT_PUBLIC_BASE_PATH || ''
+const steps = [
+  [Layers, '选茶与规格', '按场景、数量和预算选定茶品，确认每份装量。'],
+  [Box, '预览包装', '上传品牌标志，调整配色、标题和工艺，在 3D 中查看效果。'],
+  [ClipboardCheck, '提交询价', '核对费用明细，填写联系方式、到货日期和打样要求。'],
+  [PackageOpen, '跟进打样', '厂家核价并确认交期。用单号和查询码跟进进度、上传原稿。'],
+] as const
+
+type Props = { live: boolean; catalog: Catalog; advisorOnline: boolean }
+type Launch = { hash: string; selection?: Selection; entry?: 'plans' | 'customer' | 'advisor' }
+
+export default function Storefront(props: Props) {
+  const [launch, setLaunch] = useState<Launch | null>(null)
+  const [scene, setScene] = useState<Occasion | null>(null)
+  const [section, setSection] = useState('home')
+  const recent = useRef<Launch | null>(null)
+  const { catalog } = props
+  const origins = [...new Set(catalog.lots.map((l) => l.origin))]
+  useEffect(() => {
+    function navigate() {
+      const hash = location.hash
+      if (hash.startsWith('#plan=')) setLaunch({ hash })
+      else if (hash === '#studio') setLaunch(recent.current ?? { hash })
+      else if (hash === '#plans' || hash === '#customer' || hash === '#advisor') {
+        setLaunch({
+          hash,
+          entry: hash === '#plans' ? 'plans' : hash === '#customer' ? 'customer' : 'advisor',
+        })
+      } else {
+        setLaunch(null)
+        setSection(hash.slice(1) || 'home')
+        return
+      }
+      setScene(null)
+      window.scrollTo(0, 0)
+    }
+    navigate()
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useEffect(() => {
+    if (launch) return
+    const sections = ['home', 'scenes', 'product', 'process'].map((id) => document.getElementById(id)!)
+    const track = () => {
+      const current = sections.filter((el) => el.getBoundingClientRect().top <= 120).at(-1)
+      setSection(
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+          ? 'process'
+          : (current?.id ?? 'home'),
+      )
+    }
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+    track()
+    window.addEventListener('scroll', track, { passive: true })
+    return () => window.removeEventListener('scroll', track)
+  }, [launch])
+  function enter(selection?: Selection) {
+    recent.current = { hash: '#studio', selection }
+    setScene(null)
+    location.hash = 'studio'
+  }
+  if (launch) return <Studio key={launch.hash} {...props} entry={launch.entry} selection={launch.selection} />
+  return (
+    <div className={styles.home} id="home">
+      <div className={styles.bar}>
+        <div className={styles.row}>
+          <a href="#home" aria-label="添茶首页">
+            <Brand />
+          </a>
+          <div role="navigation" aria-label="首页导航" className={styles.nav}>
+            {[
+              ['home', '首页'],
+              ['product', '认识鲜普'],
+              ['scenes', '采购场景'],
+              ['process', '定制流程'],
+            ].map(([id, label]) => (
+              <a key={id} href={'#' + id} aria-current={section === id ? 'location' : undefined}>
+                {label}
+              </a>
+            ))}
+          </div>
+          <div className={styles.tools}>
+            <a href="#customer">
+              <ClipboardList />
+              我的订单
+            </a>
+            <a href="#plans">
+              <Bookmark />
+              我的方案
+            </a>
+          </div>
+        </div>
+      </div>
+      <div role="main">
+        <section className={styles.hero} aria-labelledby="headline">
+          <Image
+            alt="鲜普活茶棉纸茶饼、松石绿礼盒和茶汤的包装效果示意"
+            src={root + '/tea-hero.webp'}
+            fill
+            unoptimized
+            preload
+          />
+          <div className={styles.row}>
+            <div className={styles.heroCopy}>
+              <div className={styles.eyebrow}>
+                云南普洱 <i /> 企业定制
+              </div>
+              <h1 id="headline">
+                鲜普活茶<span aria-hidden>云南</span>
+              </h1>
+              <p>云南紧压茶，棉纸和礼盒都能印上你的品牌。</p>
+              <div className={styles.actions}>
+                <button className={styles.primary} onClick={() => setScene(occasions[0])}>
+                  <Sparkles />
+                  智能导购
+                </button>
+                <button className={styles.outline} onClick={() => enter()}>
+                  <Box />
+                  直接 3D 定制
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className={styles.scenes} id="scenes">
+          <div className={styles.row}>
+            <div className={styles.sectionTitle}>
+              <h2>按采购场景选茶</h2>
+              <a href="#advisor">
+                <Sparkles />
+                咨询 AI 采购顾问
+                <ArrowRight />
+              </a>
+            </div>
+            <div className={styles.grid}>
+              {occasions.map((s, i) => (
+                <button key={s.id} onClick={() => setScene(s)} className={styles.tile}>
+                  <span
+                    className={styles.photo}
+                    style={{
+                      backgroundImage: 'url(' + root + '/tea-scenes.webp)',
+                      backgroundPosition: (i % 2 ? '100%' : '0%') + ' ' + (i > 1 ? '100%' : '0%'),
+                    }}
+                  />
+                  <span className={styles.tileCopy}>
+                    <strong>{s.name}</strong>
+                    <small>{s.spec}</small>
+                  </span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+        <section className={styles.product} id="product">
+          <div className={styles.row}>
+            <Image
+              src={root + '/tea-detail.webp'}
+              alt="撬开的紧压茶饼与茶汤示意"
+              width={1448}
+              height={1086}
+              unoptimized
+            />
+            <div>
+              <div className={styles.eyebrow}>认识鲜普</div>
+              <h2>一饼茶，如何选？</h2>
+              <p>
+                鲜普活茶属于紧压茶。茶叶压成圆饼，以棉纸包裹，保留完整饼形。品饮时从边缘撬取少量，按茶样说明冲泡。
+              </p>
+              <details open>
+                <summary>
+                  送礼选单饼，还是双饼？
+                  <ChevronDown />
+                </summary>
+                <p>
+                  单饼装入一款 357
+                  克茶饼，适合突出一个产区。双饼可以搭配不同批次，选一生一熟，让收礼人对比品饮。
+                </p>
+              </details>
+              <details>
+                <summary>
+                  如何比较不同批次？
+                  <ChevronDown />
+                </summary>
+                <p>
+                  当前目录有{origins.slice(0, 4).join('、')}
+                  {origins.length > 4 ? '等' : ''}
+                  产区可选。先对照生熟工艺、原料年份，再向厂家索取茶样，同样冲泡条件下比较茶香、汤色和口感。
+                </p>
+              </details>
+              <details>
+                <summary>
+                  需要一人一泡的小包装？
+                  <ChevronDown />
+                </summary>
+                <p>
+                  还可选择散茶代工，按 5、6 或 7 克独立分装，可按包采购或每盒装 1–30
+                  包。适合客房、会议和员工茶歇。
+                </p>
+              </details>
+              <button className={styles.textLink} onClick={() => setScene(occasions[0])}>
+                选一款适合的茶礼 <ArrowRight />
+              </button>
+            </div>
+          </div>
+        </section>
+        <section className={styles.process} id="process">
+          <div className={styles.row}>
+            <div className={styles.sectionTitle}>
+              <h2>企业定制流程</h2>
+              <button onClick={() => enter()}>
+                开始 3D 定制 <ArrowRight />
+              </button>
+            </div>
+            <div className={styles.grid}>
+              {steps.map(([Icon, title, desc], i) => (
+                <div key={title}>
+                  <Icon />
+                  <h3>
+                    <span>0{i + 1}</span>
+                    {title}
+                  </h3>
+                  <p>{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+      <div className={styles.bottom}>
+        <div className={styles.row}>
+          <Brand />
+          <p>产品图片为效果示意，规格、报价及交期以厂家确认为准。</p>
+          <a href="#home">返回顶部 ↑</a>
+        </div>
+      </div>
+      {scene && <GuideDialog catalog={catalog} initial={scene} close={() => setScene(null)} enter={enter} />}
+    </div>
+  )
+}
+
+function GuideDialog({
+  catalog,
+  initial,
+  close,
+  enter,
+}: {
+  catalog: Catalog
+  initial: Occasion
+  close: () => void
+  enter: (selection: Selection) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [scene, choose] = useState(initial)
+  const [quantity, count] = useState(String(initial.quantity))
+  const [budget, price] = useState('')
+  const [process, prefer] = useState('')
+  const [sample, setSample] = useState(false)
+  const [date, setDate] = useState('')
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  const brief: Brief = {
+    scene,
+    quantity: Number(quantity),
+    total: budget ? Number(budget) : undefined,
+    process,
+    sample,
+  }
+  const result = guide(catalog, brief)
+  const { data: delivery, error } = useDelivery(result?.config, { date, sample }, catalog.edition)
+  const unit = scene.id === 'hotel' ? '包' : scene.id === 'team' ? '盒' : '套'
+  return (
+    <dialog
+      className={styles.dialog}
+      ref={dialog}
+      aria-labelledby="guideTitle"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) {
+          const rect = dialog.current.getBoundingClientRect()
+          if (
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          )
+            close()
+        }
+      }}
+    >
+      <div className={styles.sectionTitle}>
+        <h2 id="guideTitle">
+          <Sparkles />
+          智能导购
+        </h2>
+        <button onClick={close} aria-label="关闭导购">
+          <X />
+        </button>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (result) enter({ ...result.selection, contact: { ...result.selection.contact, date } })
+        }}
+      >
+        <div className={styles.choices} role="group" aria-label="采购场景">
+          {occasions.map((s) => (
+            <button
+              type="button"
+              key={s.id}
+              aria-pressed={s.id === scene.id}
+              onClick={() => {
+                choose(s)
+                if (quantity === String(scene.quantity)) count(String(s.quantity))
+              }}
+            >
+              {s.name}
+            </button>
+          ))}
+        </div>
+        <p>{scene.reason}</p>
+        <div className={styles.fields}>
+          <label>
+            采购数量（{unit}）
+            <input
+              type="number"
+              min="10"
+              max="500"
+              required
+              step="1"
+              value={quantity}
+              onChange={(e) => count(e.target.value)}
+            />
+          </label>
+          <label>
+            总预算（元）
+            <input
+              type="number"
+              min="0.01"
+              max="100000000"
+              step="0.01"
+              placeholder="选填，不限预算"
+              value={budget}
+              onChange={(e) => price(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className={styles.choices} role="group" aria-label="茶品偏好">
+          {['', ...new Set(catalog.lots.map((l) => l.process))].map((v) => (
+            <button key={v} type="button" aria-pressed={process === v} onClick={() => prefer(v)}>
+              {v || '生熟不限'}
+            </button>
+          ))}
+        </div>
+        <div className={styles.fields}>
+          <label>
+            期望到货日
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className={styles.sample}>
+            <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} />
+            需要先打样
+          </label>
+        </div>
+        <div className={styles.result} aria-live="polite">
+          {result ? (
+            <>
+              <div>
+                <b>
+                  {result.lot.origin} · {result.lot.year} 年{result.lot.process}
+                </b>
+                <strong>{money(result.cost)}</strong>
+              </div>
+              <p>
+                {result.config.sachet
+                  ? '散茶 ' + result.config.sachet.grams + 'g × ' + result.config.sachet.perBox + ' 包'
+                  : '饼茶 357g'}{' '}
+                · {result.config.gift ? materials[result.config.gift.material ?? 0] + '礼盒' : '无礼盒'} ·{' '}
+                {result.unitPrice}/{purchaseUnit(result.config)}
+              </p>
+              {result.adjustment && <p>{result.adjustment}</p>}
+              {result.over > 0 ? (
+                <p className={styles.warning}>
+                  备选方案仍超出预算 {money(result.over)}，可调整数量或进入 3D 改配。
+                </p>
+              ) : (
+                <p>
+                  <Check />
+                  {budget ? '符合预算，' : ''}已匹配该包装下价格最低的在售批次。
+                </p>
+              )}
+              {delivery ? (
+                <p className={delivery.late || delivery.issues.length ? styles.warning : undefined}>
+                  {delivery.demo && '示例 · '}
+                  {verdict(delivery, date)}
+                  {delivery.eta && ' · ' + delivery.eta + ' 到货'}
+                  {!!delivery.alternatives.length && '，可进入 3D 查看替代方案'}
+                </p>
+              ) : (
+                <p>{error || '正在核对交期…'}</p>
+              )}
+            </>
+          ) : (
+            <p role="alert">数量需为 10–500 的整数，预算可留空或填写有效金额。</p>
+          )}
+        </div>
+        <button type="submit" className={styles.primary} disabled={!result}>
+          进入 3D 选配器
+          <ArrowRight />
+        </button>
+        <small>预估含制版费，税运另议。进入选配器后可继续修改。</small>
+      </form>
+    </dialog>
+  )
+}

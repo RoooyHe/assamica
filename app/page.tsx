@@ -1,7 +1,8 @@
-import Configurator from './Configurator'
+import Storefront from './Storefront'
 import { brandName } from '../lib/brand'
 import { mailEnabled, openStore } from '../server/orders'
 import { current } from '../server/catalog'
+import { advisorEnabled } from '../server/advisorSettings'
 import { published } from '../lib/catalog'
 export const dynamic = 'force-dynamic'
 export default function Page() {
@@ -9,7 +10,8 @@ export default function Page() {
   try {
     const book = published(current(db))
     if (!book.lots.length) return <div className="emptyStore">{brandName} · 暂无在售茶品，请稍后再来。</div>
-    return <Configurator live={mailEnabled()} catalog={book} />
+    const advisorOnline = advisorEnabled(db)
+    return <Storefront live={mailEnabled()} catalog={book} advisorOnline={advisorOnline} />
   } finally {
     db.close()
   }

@@ -2,6 +2,8 @@
 import Brand from '../Brand'
 import { Button } from '../ui/button'
 import Metrics from './Metrics'
+import AdvisorSettings from './AdvisorSettings'
+import SupplySettings from './SupplySettings'
 import Styles from './Styles'
 import Orders from './Orders'
 import { ClipboardList } from 'lucide-react'
@@ -17,6 +19,8 @@ import {
   X,
   PenLine,
   Settings2,
+  Sparkles,
+  Truck,
   Layers3,
   LockKeyhole,
   ArrowRight,
@@ -268,7 +272,7 @@ export default function Admin() {
       <div className="wordmark">
         <Brand /> <span>厂家工作台</span>
       </div>
-      <a href={process.env.NEXT_PUBLIC_BASE_PATH || '/'} target="_blank" rel="noreferrer">
+      <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#studio'} target="_blank" rel="noreferrer">
         查看选配器 <ArrowUpRight />
       </a>
     </div>
@@ -354,14 +358,14 @@ export default function Admin() {
         <div className="headRow">
           <div>
             <h1>
-              {tab === 4 ? '经营看板' : tab === 2 ? '采购订单' : tab === 3 ? '包装模板' : '商品与价格'}
+              {['商品与价格', '商品与价格', '采购订单', '包装模板', '经营看板', 'AI 采购顾问', '供货与交期'][tab]}
             </h1>
             <p className="sub">
-              {mode === 'local' ? '本机开发模式' : '厂家管理'} · 当前版本 {base.edition} · 在售 {listed} /{' '}
-              {lots.length} 个批次
+              {mode === 'local' ? '本机开发模式' : '厂家管理'} ·{' '}
+              {tab === 6 ? '按已发布批次管理供货，单独保存后生效。' : tab === 5 ? '模型设置单独保存，无需发布商品目录。' : `当前版本 ${base.edition} · 在售 ${listed} / ${lots.length} 个批次`}
             </p>
           </div>
-          <div className="btns" hidden={tab === 2 || tab === 4}>
+          <div className="btns" hidden={tab === 2 || tab >= 4}>
             {dirty && <button onClick={() => open('reset')}>放弃草稿</button>}
             <Button className="primary" disabled={!dirty} onClick={() => open('publish')}>
               发布更改{dirty ? '（' + (changes.length + costs.length + Number(styleChanged)) + '）' : ''}
@@ -369,7 +373,7 @@ export default function Admin() {
           </div>
         </div>
         <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板'].map((label, i) => (
+          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期'].map((label, i) => (
             <button
               key={label}
               aria-pressed={tab === i}
@@ -386,6 +390,8 @@ export default function Admin() {
                   <ClipboardList key="orders" />,
                   <Palette key="design" />,
                   <ChartNoAxesCombined key="metrics" />,
+                  <Sparkles key="advisor" />,
+                  <Truck key="supply" />,
                 ][i]
               }
               {label}
@@ -393,6 +399,8 @@ export default function Admin() {
           ))}
         </div>
         {!edit && notices}
+        {tab === 5 && <AdvisorSettings token={key.current} />}
+        {tab === 6 && <SupplySettings key={base.edition} book={base} token={key.current} />}
         {tab === 4 && <Metrics token={key.current} />}
         {tab === 3 && <Styles key={base.edition} book={book} stage={stage} />}
         {tab === 2 && <Orders token={key.current} />}

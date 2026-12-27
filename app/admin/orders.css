@@ -1,3 +1,19 @@
+.shippingFilters{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:0 0 18px;
+  flex-wrap:wrap;
+  font-size:13px;
+  color:var(--green);
+}
+.shippingFilters b{margin-right:6px}
+.shippingFilters button{background:#e6eee8;padding:8px 12px;border-radius:8px}
+.shippingFilters button[aria-pressed=true]{background:var(--green);color:#fff}
+@media(max-width:560px){
+  .shippingFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px;}
+  .shippingFilters button{padding:8px 4px;gap:5px}
+}
 .factory .queue {
   background: white;
   border: 1px solid var(--edge);
@@ -54,7 +70,34 @@
   background: #e1f0e7;
   color: #225236;
 }
-.stageTag.phase3 {
+.stageTag.phase5 { color:#99511a; background:#fff0df; }
+.stageTag.phase6 { color:#185b42; background:#def2e4; }
+.batchPanel {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  margin:0 0 18px;
+  padding:15px;
+  border:1px solid #d8e1da;
+  border-radius:12px;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+.batchHead,.batchTabs,.batchQty {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.batchHead b,.batchQty button,.batchPanel summary {color:var(--green)}
+.batchPanel p {line-height:1.65;color:var(--quiet)}
+.batchPanel progress {width:100%;height:10px;accent-color:var(--green)}
+.batchTabs {background:#f0f3ef;border-radius:8px;padding:4px}
+.batchTabs button {flex:1;padding:7px;border-radius:6px}
+.batchTabs button[aria-pressed=true] {background:white;color:var(--green);font-weight:600;box-shadow:0 1px 4px #112e1914}
+.batchQty button {white-space:nowrap;flex:none}
+.factory .batchPanel input {width:100%;font-size:13px;}
+.factory .batchPanel .primary {width:100%;margin:0;min-height:38px}
+.batchPanel .batchUse {color:var(--green);background:#edf5ee;padding:9px;border-radius:6px}
+.batchPanel summary {cursor:pointer}
+.batchPanel article {padding:9px 0;border-top:1px solid var(--edge)}
+.batchPanel details div {max-height:210px;overflow:auto;margin-top:8px}
+.stageTag.phase3,.stageTag.phase4 {
   background: #eee;
   color: #636964;
 }
@@ -114,10 +157,27 @@
 }
 .statusPicker {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0,1fr));
   gap: 5px;
   margin: 16px 0;
 }
+.bookingCard {
+  padding: 14px;
+  margin-bottom: 16px;
+  color: var(--green);
+  background: #edf4ee;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.bookingCard strong { font-size: 15px; }
+.bookingCard summary { cursor:pointer; }
+.bookingCard details div { max-height: 145px; overflow:auto; padding: 4px 10px; background: white; }
+.bookingCard details p { display:flex; justify-content: space-between; }
+.bookingCard .risk,.bookingAlert { color:#9a4d1e; }
+.bookingAlert,.refreshBooking { font-size:13px; margin-bottom:12px; }
+.refreshBooking { color:var(--green); text-decoration:underline; }
 .statusPicker button {
   border: 1px solid var(--edge);
   padding: 10px 0;

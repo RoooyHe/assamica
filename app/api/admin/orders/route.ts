@@ -1,9 +1,17 @@
 import { handleAccess } from '../../../../server/admin'
+import { readForm } from '../../../../server/form'
+import { pdfLimit } from '../../../../lib/invoices'
+import { manageInvoice, downloadInvoice } from '../../../../server/invoices'
 import { openStore } from '../../../../server/orders'
 import { after } from 'next/server'
 import { deliver } from '../../../../server/deliver'
 import { dashboard, review, detail, record, summaries } from '../../../../server/followup'
 import { draftMail } from '../../../../server/proofs'
+import { batch } from '../../../../server/production'
+import { saveCosts } from '../../../../server/costs'
+import { dispatch } from '../../../../server/shipping'
+import { photo, processCase } from '../../../../server/service'
+import { postPayment, saveRate, voucherImage } from '../../../../server/billing'
 const send = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
 export async function GET(req: Request) {
@@ -20,6 +28,9 @@ export async function GET(req: Request) {
       if (days !== 7 && days !== 30 && days !== 90) return send({ error: '请选择日期范围。' }, 400)
       return send(dashboard(db, days, params.get('demo') === '1'))
     }
+    if (id && params.has('invoiceFile')) return downloadInvoice(db, id, params)
+    if (id && params.has('voucher')) return voucherImage(db, id, Number(params.get('voucher')))
+    if (id && params.has('photo')) return photo(db, id, params)
     if (id && params.has('original')) {
       const slot = params.get('original')!
       const row = db
@@ -35,8 +46,21 @@ export async function GET(req: Request) {
         },
       })
     }
-    if (!id) return send(summaries(db, params.get('q') || '', params.get('state') || '', page))
+    if (!id) {
+      db.exec('BEGIN')
+      const list = summaries(
+        db,
+        params.get('q') || '',
+        params.get('state') || '',
+        page,
+        params.get('source') || '',
+      )
+      db.exec('COMMIT')
+      return send(list)
+    }
+    db.exec('BEGIN')
     const order = detail(db, id)
+    db.exec('COMMIT')
     if (!order) return send({ error: '未找到采购单。' }, 404)
     if (params.get('download') === '1') {
       const data = await draftMail(db, id)
@@ -53,6 +77,24 @@ export async function GET(req: Request) {
     db.close()
   }
 }
+export async function POST(req: Request) {
+  const denied = handleAccess(req)
+  if (denied) return denied
+  if (!new URL(req.url).searchParams.has('invoice')) return send({ error: '无效操作。' }, 400)
+  const form = await readForm(req, pdfLimit + 16384)
+  if (!form) return send({ error: '请核对开票信息，PDF 不超过 10 MB。' }, 400)
+  const db = openStore()
+  try {
+    const result = await manageInvoice(db, form)
+    if (!('id' in result) || !result.id) return send({ error: result.error }, result.code)
+    db.exec('BEGIN')
+    const order = detail(db, result.id)
+    db.exec('COMMIT')
+    return send({ order })
+  } finally {
+    db.close()
+  }
+}
 export async function PATCH(req: Request) {
   const denied = handleAccess(req)
   if (denied) return denied
@@ -64,7 +106,29 @@ export async function PATCH(req: Request) {
   const input = await req.json().catch(() => null)
   const db = openStore()
   try {
-    const isReview = new URL(req.url).searchParams.get('review') === '1'
+    const params = new URL(req.url).searchParams
+    if (params.has('rate')) {
+      const r = saveRate(db, input)
+      return send(r, r.code)
+    }
+    if (['production', 'costs', 'shipping', 'service', 'billing'].some((k) => params.get(k) === '1')) {
+      const result =
+        params.get('billing') === '1'
+          ? postPayment(db, input)
+          : params.get('service') === '1'
+            ? processCase(db, input)
+            : params.get('shipping') === '1'
+              ? dispatch(db, input)
+              : params.get('costs') === '1'
+                ? saveCosts(db, input)
+                : batch(db, input)
+      if (!('id' in result) || !result.id) return send({ error: result.error }, result.code)
+      db.exec('BEGIN')
+      const order = detail(db, result.id)
+      db.exec('COMMIT')
+      return send({ order })
+    }
+    const isReview = params.get('review') === '1'
     const { code, ...result } = isReview ? review(db, input) : record(db, input)
     if (isReview && code === 200 && result.order?.reviews[0]?.status === 'pending') {
       const id = result.order.id
