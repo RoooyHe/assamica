@@ -1,3 +1,4 @@
+import { brandName } from './brand.ts'
 import { palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
 
 import { placement, gussetSize, size, type Surface, titleSize } from './placement.ts'
@@ -484,8 +485,15 @@ export function drawLayers(
   c.save()
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  const label = (t: string, y: number, size: number, color: string, spacing = 0) => {
-    c.font = size + 'px Georgia, "Songti SC",SimSun,serif'
+  const label = (
+    t: string,
+    y: number,
+    size: number,
+    color: string,
+    spacing = 0,
+    family = 'Georgia, "Songti SC",SimSun,serif',
+  ) => {
+    c.font = size + 'px ' + family
     c.fillStyle = color
     c.letterSpacing = spacing + 'px'
     c.fillText(t, w / 2, y)
@@ -514,14 +522,14 @@ export function drawLayers(
       c.drawImage(mark, x - width / 2, y - height / 2, width, height)
     } else if (bag) {
       c.save()
-      c.translate(64, 0)
-      label('ASSAMICA', h * 0.175, 60, ink, 7)
+      c.translate(78, 0)
+      label(brandName, h * 0.175, 92, ink, 12, families[0])
       c.strokeStyle = ink
       c.lineWidth = 3
-      line(c, 462, h * 0.194, 738, h * 0.194)
+      line(c, 500, h * 0.194, 700, h * 0.194)
       c.restore()
       c.save()
-      c.translate(406, h * 0.178)
+      c.translate(486, h * 0.178)
       c.strokeStyle = ink
       c.lineWidth = 7
       c.beginPath()
@@ -542,7 +550,7 @@ export function drawLayers(
         c.stroke()
       }
       c.restore()
-    } else label('ASSAMICA', h * (cake ? 0.147 : 0.127), 33, ink, 10)
+    } else label(brandName, h * (cake ? 0.147 : 0.127), 58, ink, 10, families[0])
     printTitle(c, a, surface)
     if (bag) label(lot.origin + ' · 普洱' + lot.process, h * 0.727, 57, ink, 6)
     else
@@ -584,7 +592,7 @@ export function drawLayers(
     )
     c.restore()
   } else {
-    label('ASSAMICA', h * 0.436, 30, ink, 7)
+    label(brandName, h * 0.436, 46, ink, 7, families[0])
     label(lot.mixed ? '双茗普洱' : lot.origin + ' · 普洱' + lot.process, h * 0.5, 34, ink)
     label(
       (lot.mixed ? '双茗' : lot.year) +

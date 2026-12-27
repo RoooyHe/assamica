@@ -10,7 +10,7 @@ export function handleAccess(req: Request) {
   const secret = process.env.ASSAMICA_ADMIN_KEY
   if (!secret) {
     if (process.env.NODE_ENV === 'development' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return
-    return Response.json({ error: '管理入口未启用，请在服务端设置 ASSAMICA_ADMIN_KEY。' }, { status: 403 })
+    return Response.json({ error: '管理入口未启用，请联系管理员配置后台密钥。' }, { status: 403 })
   }
   const actual = Buffer.from(req.headers.get('authorization') || ''),
     expected = Buffer.from('Bearer ' + secret)

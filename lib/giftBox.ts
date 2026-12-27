@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { brandName } from './brand'
 import { bagWidth, bagHeight } from './pouch'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Form, Lot } from './catalog'
@@ -56,9 +57,9 @@ function lining(lot: Lot, pair: boolean) {
   c.restore()
   c.textAlign = 'center'
   c.fillStyle = '#876132'
-  c.font = '36px Georgia'
+  c.font = '56px "Ma Shan Zheng",KaiTi,serif'
   c.letterSpacing = '10px'
-  c.fillText('ASSAMICA', 450, 445)
+  c.fillText(brandName, 450, 445)
   c.letterSpacing = '3px'
   c.font = '24px SimSun,serif'
   c.fillText(lot.mixed ? '双茗普洱' : lot.origin + '   ·   ' + lot.year + '   ·   ' + lot.process, 450, 508)

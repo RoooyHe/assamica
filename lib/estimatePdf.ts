@@ -1,5 +1,6 @@
 import { PDFDocument, PageSizes } from 'pdf-lib'
 import { artwork } from './artwork'
+import { brandName } from './brand'
 import { quote, printLot, money, describe, type Config, type Catalog } from './catalog'
 
 // Rasterize the proof and Chinese text together, preserving the browser's font fallback.
@@ -36,7 +37,7 @@ export async function downloadEstimate(c: Config, book: Catalog) {
   }
   rect(0, 0, 595, 842, '#fff')
   rect(0, 0, 595, 7, green)
-  text('A S S A M I C A', 44, 47, 15, green, 210, false, true)
+  text(brandName, 44, 47, 17, green, 210, false, true)
   text('普洱茶定制   /   预估报价单', 551, 47, 12, green, 270, true)
   text(c.inner.title, 44, 96, 27, green, 260, false, true)
   text(new Date().toLocaleDateString('zh-CN') + '   ·   目录 ' + book.edition, 551, 92, 10, gray, 238, true)
@@ -124,7 +125,7 @@ export async function downloadEstimate(c: Config, book: Catalog) {
     9.5,
     gray,
   )
-  text('ASSAMICA     /     ' + (c.pair ? '双饼定制' : pack.name + '定制'), 44, 816, 9, gray)
+  text(brandName + '     /     ' + (c.pair ? '双饼定制' : pack.name + '定制'), 44, 816, 9, gray)
   text('01   /   01', 551, 816, 9, gray, 80, true)
   const pdf = await PDFDocument.create()
   pdf.setTitle(c.inner.title + ' · 普洱茶预估报价单')

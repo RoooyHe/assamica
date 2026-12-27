@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { brandName } from '../lib/brand'
 import {
   Minus,
   Plus,
@@ -68,7 +69,7 @@ export default function Preview({
   useEffect(() => {
     let active = true
     document.fonts
-      .load('140px "Ma Shan Zheng"', '云山藏韵')
+      .load('140px "Ma Shan Zheng"', brandName + '云山藏韵')
       .then(() => {
         if (active) refresh(1)
       })

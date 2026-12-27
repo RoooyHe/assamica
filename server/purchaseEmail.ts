@@ -1,3 +1,4 @@
+import { brandName } from '../lib/brand.ts'
 import {
   printOptions,
   money,
@@ -133,7 +134,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
 <table ${layout} align="center" bgcolor="#ffffff" style="max-width:640px;margin:0 auto;background:#ffffff">
 <tr><td bgcolor="${green}" class="mail-pad" align="left" style="background:${green};padding:24px 30px">
   <table ${layout}><tr>
-    <td style="font:700 16px/22px Georgia,serif;letter-spacing:2px;color:#e5c995">ASSAMICA</td>
+    <td style="font:700 18px/22px 'Songti SC',SimSun,serif;letter-spacing:3px;color:#e5c995">${brandName}</td>
     <td align="right" style="font:13px/22px ${font};color:#deebe3">${text(id)}</td>
   </tr></table>
   <h1 style="margin:16px 0 0;color:#ffffff;font:700 24px/32px ${font}">普洱茶定制采购单</h1>

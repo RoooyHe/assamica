@@ -115,11 +115,9 @@ footer {
 }
 .brand {
   color: #123e30;
-  font:
-    600 clamp(18px, 1.52vw, 27px) Georgia,
-    serif;
+  font: 400 clamp(28px, 2.2vw, 34px) / 1 "Ma Shan Zheng", KaiTi, serif;
   gap: 11px;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.1em;
 }
 .brand svg {
   width: 40px;
@@ -1000,7 +998,7 @@ dialog a {
     gap: 22px;
   }
   .brand {
-    font-size: 17px;
+    font-size: 26px;
   }
   header nav button {
     font-size: 13px;
@@ -1051,7 +1049,7 @@ dialog a {
     font-size: 11px;
   }
   .brand {
-    font-size: 16px;
+    font-size: 24px;
     gap: 7px;
   }
   .brand svg {
