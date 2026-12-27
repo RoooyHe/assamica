@@ -23,8 +23,27 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - name: Prepare release for the server's 90-second upload window
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/tea-release"
+          mkdir "$release"
+          git archive --format=tar "$GITHUB_SHA" app lib server public package.json package-lock.json next.config.mjs tsconfig.json |
+            tar -xf - -C "$release"
+          node ops/release-assets.mjs "$release/public"
+          cp "$release"/public/tea-*.webp public/
+          tar -C "$release" -cf "$RUNNER_TEMP/tea.tar" app lib server public package.json package-lock.json next.config.mjs tsconfig.json
+          gzip -c "$RUNNER_TEMP/tea.tar" | wc -c
       - run: npm test
       - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: tea-release
+          path: ${{ runner.temp }}/tea.tar
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
 
   deploy:
     needs: check
@@ -33,9 +52,10 @@ jobs:
     timeout-minutes: 15
     concurrency: tea-production
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          name: tea-release
+          path: ${{ runner.temp }}/tea-deploy
       - name: Deploy verified revision
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -49,7 +69,6 @@ jobs:
           printf '%s\n' "$KEY" | tr -d '\r' > "$dir/key"
           printf '%s\n' "$PIN" | tr -d '\r' > "$dir/hosts"
           unset KEY PIN
-          git archive --format=tar "$GITHUB_SHA" app lib server public package.json package-lock.json next.config.mjs tsconfig.json |
-            ssh -C -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" \
-              -i "$dir/key" "root@$HOST" "release $GITHUB_SHA" 2>/dev/null
+          ssh -C -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" \
+            -i "$dir/key" "root@$HOST" "release $GITHUB_SHA" < "$RUNNER_TEMP/tea-deploy/tea.tar" 2>/dev/null
