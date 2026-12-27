@@ -1,4 +1,6 @@
 'use client'
+import Brand from '../Brand'
+import { Button } from '../ui/button'
 import Metrics from './Metrics'
 import Styles from './Styles'
 import Orders from './Orders'
@@ -8,7 +10,8 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
-  Leaf,
+  ChartNoAxesCombined,
+  Palette,
   Plus,
   Search,
   X,
@@ -141,10 +144,10 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
         <FormField name="loose" label="散茶单价（元 / 100 g）" min={0.01} value={row.loose / 100} decimal />
       </div>
       {err && <p role="alert">{err}</p>}
-      <button className="primary">
+      <Button className="primary">
         <Check />
         保存到草稿
-      </button>
+      </Button>
     </form>
   )
 }
@@ -189,10 +192,10 @@ function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
         <FormField label="折扣起点（套）" name="threshold" value={fees.threshold} min={10} max={500} />
         <FormField label="折后茶价（%）" name="percent" value={fees.percent} min={1} max={100} />
       </div>
-      <button className="primary">
+      <Button className="primary">
         <Check />
         保存费用到草稿
-      </button>
+      </Button>
     </form>
   )
 }
@@ -263,7 +266,7 @@ export default function Admin() {
   const top = (
     <div className="factoryBar">
       <div className="wordmark">
-        <Leaf /> ASSAMICA <span>厂家工作台</span>
+        <Brand /> <span>厂家工作台</span>
       </div>
       <a href={process.env.NEXT_PUBLIC_BASE_PATH || '/'} target="_blank" rel="noreferrer">
         查看选配器 <ArrowUpRight />
@@ -286,16 +289,18 @@ export default function Admin() {
             <p>正在读取目录…</p>
           ) : (
             <>
-              <LockKeyhole />
-              <h2>厂家登录</h2>
+              <div className="loginTitle">
+                <LockKeyhole />
+                <h2>厂家登录</h2>
+              </div>
               <label>
                 管理密钥
                 <input autoComplete="current-password" type="password" name="key" required />
               </label>
               {error && <p role="alert">{error}</p>}
-              <button className="primary" disabled={busy}>
+              <Button className="primary" disabled={busy}>
                 进入后台 <ArrowRight />
-              </button>
+              </Button>
             </>
           )}
         </form>
@@ -358,9 +363,9 @@ export default function Admin() {
           </div>
           <div className="btns" hidden={tab === 2 || tab === 4}>
             {dirty && <button onClick={() => open('reset')}>放弃草稿</button>}
-            <button className="primary" disabled={!dirty} onClick={() => open('publish')}>
+            <Button className="primary" disabled={!dirty} onClick={() => open('publish')}>
               发布更改{dirty ? '（' + (changes.length + costs.length + Number(styleChanged)) + '）' : ''}
-            </button>
+            </Button>
           </div>
         </div>
         <div className="factoryTabs">
@@ -374,7 +379,15 @@ export default function Admin() {
                 fail('')
               }}
             >
-              {i === 2 ? <ClipboardList /> : i ? <Settings2 /> : <Layers3 />}
+              {
+                [
+                  <Layers3 key="tea" />,
+                  <Settings2 key="pricing" />,
+                  <ClipboardList key="orders" />,
+                  <Palette key="design" />,
+                  <ChartNoAxesCombined key="metrics" />,
+                ][i]
+              }
               {label}
             </button>
           ))}
@@ -504,12 +517,12 @@ export default function Admin() {
                 </p>
               ))}
             </div>
-            <button className="primary" disabled={busy} onClick={() => request(book)}>
+            <Button className="primary" disabled={busy} onClick={() => request(book)}>
               {busy ? '发布中…' : '确认发布'}
-            </button>
+            </Button>
           </>
         ) : edit === 'reset' ? (
-          <button
+          <Button
             className="primary"
             onClick={() => {
               setBook(base)
@@ -517,7 +530,7 @@ export default function Admin() {
             }}
           >
             确认放弃
-          </button>
+          </Button>
         ) : (
           edit && <BatchForm key={edit.id} row={edit} onSave={upsert} />
         )}

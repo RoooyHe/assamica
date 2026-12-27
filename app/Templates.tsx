@@ -40,9 +40,7 @@ export default function Templates({
   }, [surface, form, lot.id, lot.mixed, presets])
   return (
     <div className="field">
-      <span>
-        风格模板　<small>保留文案、排版与工艺</small>
-      </span>
+      <span>风格模板</span>
       <div className={'presets ' + surface} ref={row}>
         {presets.map(({ name, color, pattern, font }) => (
           <button

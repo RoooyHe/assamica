@@ -4,14 +4,21 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  Rotate3D,
+  Ellipsis,
+  Download,
+  Layers,
   Scan,
   Shrink,
-  Box,
   PackageOpen,
   Package,
-  PanelsTopLeft,
 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
+import { Button } from './ui/button'
 import type { Config } from '../lib/catalog'
 import { printLot, forms, type Lot } from '../lib/catalog'
 import type { Pose, studio, View } from '../lib/scene'
@@ -153,44 +160,85 @@ export default function Preview({
   return (
     <section className={'preview' + (full ? ' full' : '')} aria-label="包装预览">
       <div className="ambient" />
-      <button
-        style={{
-          position: 'absolute',
-          right: 74,
-          bottom: 18,
-          zIndex: 4,
-          background: '#ffffffed',
-          borderRadius: 20,
-          padding: '9px 12px',
-          fontSize: 12,
-        }}
-        className="exportPNG"
-        disabled={!ready && !failed}
-        onClick={() => {
-          const sheets =
-            actual === 'flat'
-              ? Array.from(flat.current!.querySelectorAll('canvas'))
-              : [engine.current!.snapshot()]
-          const out = document.createElement('canvas')
-          out.width = sheets.reduce((v, c) => v + c.width, 0)
-          out.height = Math.max(...sheets.map((c) => c.height))
-          let x = 0
-          for (const c of sheets) {
-            out.getContext('2d')!.drawImage(c, x, (out.height - c.height) / 2)
-            x += c.width
-          }
-          out.toBlob((blob) => {
-            if (!blob) return
-            const a = document.createElement('a')
-            a.href = URL.createObjectURL(blob)
-            a.download = config.inner.title + '-' + actual + '.png'
-            a.click()
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-          })
-        }}
-      >
-        导出 PNG
-      </button>
+      <div className="previewActions">
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="预览工具">
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={8}>
+            {actual !== 'flat' && (
+              <>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    move({ ...pose.current, zoom: Math.min(2, pose.current.zoom + 0.15) })
+                  }}
+                >
+                  <Plus />
+                  放大
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    move({ ...pose.current, zoom: Math.max(0.6, pose.current.zoom - 0.15) })
+                  }}
+                >
+                  <Minus />
+                  缩小
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => move(home)}>
+                  <RotateCcw />
+                  还原视角
+                </DropdownMenuItem>
+              </>
+            )}
+            {actual === 'inner' && config.form === 'loose' && (
+              <DropdownMenuItem onSelect={() => setSleeve(!sleeve)}>
+                <Layers />
+                {sleeve ? '隐藏透明外盒' : '显示透明外盒'}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              disabled={!ready && !failed}
+              onSelect={() => {
+                const sheets =
+                  actual === 'flat'
+                    ? Array.from(flat.current!.querySelectorAll('canvas'))
+                    : [engine.current!.snapshot()]
+                const out = document.createElement('canvas')
+                out.width = sheets.reduce((v, c) => v + c.width, 0)
+                out.height = Math.max(...sheets.map((c) => c.height))
+                let x = 0
+                for (const c of sheets) {
+                  out.getContext('2d')!.drawImage(c, x, (out.height - c.height) / 2)
+                  x += c.width
+                }
+                out.toBlob((blob) => {
+                  if (!blob) return
+                  const a = document.createElement('a')
+                  a.href = URL.createObjectURL(blob)
+                  a.download = config.inner.title + '-' + actual + '.png'
+                  a.click()
+                  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+                })
+              }}
+            >
+              <Download />
+              导出 PNG
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={full ? '退出全屏' : '全屏预览'}
+          onClick={() => expand(!full)}
+        >
+          {full ? <Shrink /> : <Scan />}
+        </Button>
+      </div>
       <div className={actual === 'inner' && config.form === 'loose' ? 'viewport loose' : 'viewport'}>
         {!ready && !failed && <div className="loading">正在载入包装…</div>}
         <canvas
@@ -231,17 +279,6 @@ export default function Preview({
         />
         <div className={'sheets ' + config.form} ref={flat} hidden={actual !== 'flat'} />
       </div>
-      <div className="mode">
-        {actual === 'flat' ? <PanelsTopLeft /> : <Box />}
-        {failed ? '平面预览' : actual === 'flat' ? '平面校稿' : '3D 预览'}
-      </div>
-      <button
-        className="expand icon"
-        aria-label={full ? '退出全屏' : '全屏预览'}
-        onClick={() => expand(!full)}
-      >
-        {full ? <Shrink /> : <Scan />}
-      </button>
       {actual === 'inner' && config.form === 'cake' && (
         <div className="cakeTools">
           {(config.secondArt || (second && unwrapped)) && (
@@ -263,9 +300,11 @@ export default function Preview({
           <button onClick={() => move({ ...pose.current, yaw: Math.PI - bagAngle, pitch: -0.16 })}>
             背面
           </button>
-          <button aria-pressed={sleeve} title="仅供预览，不计入报价" onClick={() => setSleeve(!sleeve)}>
-            透明外盒
-          </button>
+          {sleeve && (
+            <button aria-label="隐藏透明外盒" aria-pressed onClick={() => setSleeve(false)}>
+              <Layers />
+            </button>
+          )}
         </div>
       )}
       {config.gift && (actual === 'box' || actual === 'open' || actual === 'all') && (
@@ -286,31 +325,6 @@ export default function Preview({
             </>
           )}
         </button>
-      )}
-      {actual !== 'flat' && (
-        <>
-          <div className="tools">
-            <button
-              aria-label="放大"
-              onClick={() => move({ ...pose.current, zoom: Math.min(2, pose.current.zoom + 0.15) })}
-            >
-              <Plus />
-            </button>
-            <button
-              aria-label="缩小"
-              onClick={() => move({ ...pose.current, zoom: Math.max(0.6, pose.current.zoom - 0.15) })}
-            >
-              <Minus />
-            </button>
-            <button aria-label="还原视角" onClick={() => move(home)}>
-              <RotateCcw />
-            </button>
-          </div>
-          <div className="hint">
-            <Rotate3D />
-            拖动旋转视角
-          </div>
-        </>
       )}
       {!failed && (
         <div className="switcher">

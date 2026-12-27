@@ -191,7 +191,7 @@ export function studio(el: HTMLCanvasElement) {
             : 7.7 + shift * 4.7,
         ((pair && isBox() ? 7.25 + openness * 4.65 : 7.25 + Math.sin(arc) * 1.8) * width) / height,
       ) /
-      (pose.zoom * (singleBag ? (height < 375 ? 1.04 : 1.12) : 1))
+      (pose.zoom * (singleBag ? 1.2 : view === 'inner' ? 1.14 : 1))
     const vertical = (span * height) / width
     Object.assign(camera, { left: -span / 2, right: span / 2, top: vertical / 2, bottom: -vertical / 2 })
     const angle = 0.235 + pose.pitch
@@ -319,6 +319,8 @@ export function studio(el: HTMLCanvasElement) {
         products.set(id, product)
       }
       const group = product.mesh
+      // Clear the open tray's pitch and roll before switching to a freestanding view.
+      group.rotation.set(0, 0, 0)
       if (bag) group.getObjectByName('sleeve')!.visible = view === 'inner' && displaySleeve
       group.visible = view === 'all' || view === id || (isBox && next === 'open')
       if (pair && !isBox) {

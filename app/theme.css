@@ -1,0 +1,11 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' source('./');
+
+@theme inline {
+  --color-primary: var(--green);
+  --color-primary-foreground: #fff;
+  --color-accent: var(--soft);
+  --color-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--border);
+}

@@ -1,5 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from './ui/button'
+import { Accordion } from './ui/accordion'
+import { Section } from './ui/section'
 import { Upload, ScanLine, RotateCcw, Check, X, Move } from 'lucide-react'
 import { maxLogo, type Art, type Form, type Lot, type Placement, type Logo } from '../lib/catalog'
 import { drawLayers, drawBackground } from '../lib/artwork'
@@ -125,7 +128,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
       >
         <ScanLine />
         <span>Logo、背景与排版</span>
-        {art.logo ? <span>已上传</span> : <Upload />}
+        {art.logo || art.background ? <span>已自定义</span> : <span>编辑</span>}
       </button>
       <dialog
         className="artDialog"
@@ -209,54 +212,60 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
               </p>
             </div>
             <div className="artTools">
-              <div className="uploadRow">
-                <input
-                  type="file"
-                  ref={file}
-                  hidden
-                  accept="image/png,image/jpeg,image/webp"
-                  aria-label="选择企业 Logo"
-                  onChange={(e) => upload(e.currentTarget)}
-                />
-                <button className="artLaunch" disabled={busy} onClick={() => file.current?.click()}>
-                  <Upload />
-                  {busy ? '读取中…' : draft.logo ? '更换 Logo' : '上传企业 Logo'}
-                </button>
-                {draft.logo && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      edit({ ...draft, logo: undefined })
-                      pick('title')
-                    }}
-                  >
-                    移除
-                  </button>
-                )}
-              </div>
-              <p className="muted">PNG、JPEG 或 WebP，最大 4 MB。上传后替换正面品牌字样，推荐透明背景。</p>
-              <div className="uploadRow">
-                <input
-                  type="file"
-                  hidden
-                  ref={bgFile}
-                  accept="image/png,image/jpeg,image/webp"
-                  aria-label="选择背景图"
-                  onChange={(e) => upload(e.currentTarget, true)}
-                />
-                <button disabled={busy} className="artLaunch" onClick={() => bgFile.current?.click()}>
-                  <Upload />
-                  {draft.background ? '更换背景图' : '上传背景图'}
-                </button>
-                {draft.background && (
-                  <button disabled={busy} onClick={() => edit({ ...draft, background: undefined })}>
-                    恢复图案
-                  </button>
-                )}
-              </div>
-              <p className="muted">
-                背景居中裁切，替换正面图案。长边最多 320 像素，仅供校样。选模板会恢复内置图案。
-              </p>
+              <Accordion type="single" collapsible className="folds">
+                <Section
+                  value="assets"
+                  title="Logo 与背景"
+                  summary={draft.logo || draft.background ? '已上传' : '上传图片'}
+                >
+                  <div className="uploadRow">
+                    <input
+                      type="file"
+                      ref={file}
+                      hidden
+                      accept="image/png,image/jpeg,image/webp"
+                      aria-label="选择企业 Logo"
+                      onChange={(e) => upload(e.currentTarget)}
+                    />
+                    <button className="artLaunch" disabled={busy} onClick={() => file.current?.click()}>
+                      <Upload />
+                      {busy ? '读取中…' : draft.logo ? '更换 Logo' : '上传企业 Logo'}
+                    </button>
+                    {draft.logo && (
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          edit({ ...draft, logo: undefined })
+                          pick('title')
+                        }}
+                      >
+                        移除
+                      </button>
+                    )}
+                  </div>
+                  <p className="muted">PNG、JPEG 或 WebP，最大 4 MB。推荐透明背景。</p>
+                  <div className="uploadRow">
+                    <input
+                      type="file"
+                      hidden
+                      ref={bgFile}
+                      accept="image/png,image/jpeg,image/webp"
+                      aria-label="选择背景图"
+                      onChange={(e) => upload(e.currentTarget, true)}
+                    />
+                    <button disabled={busy} className="artLaunch" onClick={() => bgFile.current?.click()}>
+                      <Upload />
+                      {draft.background ? '更换背景图' : '上传背景图'}
+                    </button>
+                    {draft.background && (
+                      <button disabled={busy} onClick={() => edit({ ...draft, background: undefined })}>
+                        恢复图案
+                      </button>
+                    )}
+                  </div>
+                  <p className="muted">背景居中裁切，长边最多 320 像素。选模板可恢复图案。</p>
+                </Section>
+              </Accordion>
               {error && <p role="alert">{error}</p>}
               <div className="choices" style={{ gridTemplateColumns: 'repeat(' + layers.length + ',1fr)' }}>
                 {layers.map((l) => (
@@ -313,15 +322,13 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                   </label>
                 )
               })}
-              <p className="muted">
-                {clash ? '元素有重叠，请确认是否符合设计意图。' : '请检查文字和标志是否遮挡产品信息。'}
-              </p>
+              {clash && <p role="alert">元素有重叠，请检查排版。</p>}
               <div className="artEnd">
                 <button onClick={() => edit({ ...draft, layout: undefined })}>
                   <RotateCcw />
                   重置排版
                 </button>
-                <button
+                <Button
                   className="primary"
                   disabled={busy}
                   onClick={() => {
@@ -331,7 +338,7 @@ export default function ArtEditor({ surface, lot, form, art, change }: Props) {
                 >
                   <Check />
                   应用设计
-                </button>
+                </Button>
               </div>
             </div>
           </div>

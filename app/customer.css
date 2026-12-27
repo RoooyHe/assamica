@@ -8,6 +8,9 @@
   justify-content: space-between;
   gap: 14px;
 }
+.clientLinks svg {
+  width: 17px;
+}
 .clientLinks button {
   font-size: 14px;
   white-space: nowrap;
@@ -137,19 +140,6 @@
   }
   .clientLinks button {
     font-size: 13px;
-  }
-}
-@media (min-width: 861px) and (max-width: 1160px) {
-  header nav {
-    left: 50%;
-    gap: 8px;
-  }
-  header nav button:not(:last-child)::after {
-    width: 12px;
-    margin: 0 4px;
-  }
-  .brand {
-    font-size: 15px;
   }
 }
 @media (max-width: 400px) {

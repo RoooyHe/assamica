@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowLeft,
   Bookmark,
+  ClipboardList,
+  FileDown,
   Check,
   ChevronDown,
   ChevronUp,
@@ -33,14 +35,19 @@ import {
   fonts,
   forms,
   type Catalog,
+  materials,
   initial,
-  letter,
   money,
   palettes,
   patterns,
   quote,
 } from '../lib/catalog'
 import type { View } from '../lib/scene'
+import { Button } from './ui/button'
+import { Accordion } from './ui/accordion'
+import { Section } from './ui/section'
+import Brand from './Brand'
+import DrawerGrip from './DrawerGrip'
 import Templates from './Templates'
 import Preview from './Preview'
 import Customer from './Customer'
@@ -57,17 +64,6 @@ type Saved = { draft: Draft; time: string }
 type Receipt = Ticket & { status: string; draft?: string }
 const blank = { name: '', address: '', date: '', note: '' }
 
-function Brand() {
-  return (
-    <div className="brand">
-      <svg viewBox="0 0 42 42" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-        <circle cx="21" cy="21" r="19" />
-        <path d="M3 26 15 13 33 35M5 30l10-11 15 19M10 34l5-8 10 13M20 19l7-9 13 16M22 23l5-6 11 14M26 27l1-3 8 10" />
-      </svg>
-      ASSAMICA
-    </div>
-  )
-}
 function PackIcon({ cake }: { cake: boolean }) {
   return (
     <svg
@@ -179,17 +175,6 @@ function Editor({
         form={form}
         change={change}
       />
-      {(surface === 'box' || surface === 'pair') && (
-        <div className="field">
-          礼盒面纸
-          <Choices
-            items={['哑光纸', '布纹纸 +' + money(book.fees.linen), '珠光纸 +' + money(book.fees.pearl)]}
-            selected={art.material ?? 0}
-            onPick={(material) => change({ material })}
-          />
-        </div>
-      )}
-      <ArtEditor art={art} change={change} surface={surface} lot={lot} form={form} />
       <div className="field">
         包装配色
         <div className="colors">
@@ -201,59 +186,94 @@ function Editor({
           ))}
         </div>
       </div>
-      <div className="two">
-        <Select
-          label="图案"
-          values={art.background ? ['自定义背景', ...patterns] : patterns}
-          value={art.background ? '自定义背景' : patterns[art.pattern]}
-          onChange={(v) => {
-            if (v !== '自定义背景') change({ pattern: patterns.indexOf(v), background: undefined })
-          }}
-        />
-        <Select
-          label="标题字体"
-          values={fonts}
-          value={fonts[art.font]}
-          onChange={(v) => change({ font: fonts.indexOf(v) })}
-        />
-      </div>
-      <div className="field">
-        标题工艺
-        <Choices
-          items={['彩印', '烫金 +' + money(fee) + '/次']}
-          selected={art.foil ? 1 : 0}
-          onPick={(i) => change({ foil: !!i })}
-        />
-      </div>
-      <label className="field">
-        标题
-        <div className="input">
-          <input
-            placeholder="请输入标题"
-            value={art.title}
-            maxLength={6}
-            onChange={(e) => change({ title: e.target.value })}
+      <Accordion
+        type="single"
+        collapsible
+        className="folds"
+        defaultValue={art.title.trim() ? undefined : 'text'}
+      >
+        <Section
+          value="text"
+          title="文字与字体"
+          summary={[art.title || '请填写标题', fonts[art.font]].join(' · ')}
+        >
+          <label className="field">
+            标题
+            <div className="input">
+              <input
+                placeholder="请输入标题"
+                value={art.title}
+                maxLength={6}
+                onChange={(e) => change({ title: e.target.value })}
+              />
+              <small>{art.title.length}/6</small>
+            </div>
+          </label>
+          <label className="field">
+            落款
+            <div className="input">
+              <input
+                placeholder="选填"
+                value={art.sign}
+                maxLength={8}
+                onChange={(e) => change({ sign: e.target.value })}
+              />
+              <small>{art.sign.length}/8</small>
+            </div>
+          </label>
+          <Select
+            label="标题字体"
+            values={fonts}
+            value={fonts[art.font]}
+            onChange={(v) => change({ font: fonts.indexOf(v) })}
           />
-          <small>{art.title.length}/6</small>
-        </div>
-      </label>
-      <label className="field">
-        落款
-        <div className="input">
-          <input
-            placeholder="选填"
-            value={art.sign}
-            maxLength={8}
-            onChange={(e) => change({ sign: e.target.value })}
+          <p className="muted">可用中文、字母、数字、空格和间隔号「·」。</p>
+        </Section>
+        <Section
+          value="finish"
+          title="图案与工艺"
+          summary={[
+            art.background ? '自定义背景' : patterns[art.pattern],
+            art.foil ? '烫金' : '彩印',
+            surface === 'box' || surface === 'pair' ? materials[art.material ?? 0] : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          <Select
+            label="图案"
+            values={art.background ? ['自定义背景', ...patterns] : patterns}
+            value={art.background ? '自定义背景' : patterns[art.pattern]}
+            onChange={(v) => {
+              if (v !== '自定义背景') change({ pattern: patterns.indexOf(v), background: undefined })
+            }}
           />
-          <small>{art.sign.length}/8</small>
-        </div>
-      </label>
-      <p className="muted">支持中文、字母、数字、空格和间隔号「·」。印刷前请与厂家核对字体和折边。</p>
+          <div className="field">
+            标题工艺
+            <Choices
+              items={['彩印', '烫金 +' + money(fee) + '/次']}
+              selected={art.foil ? 1 : 0}
+              onPick={(i) => change({ foil: !!i })}
+            />
+          </div>
+          {(surface === 'box' || surface === 'pair') && (
+            <div className="field">
+              礼盒面纸
+              <Choices
+                items={['哑光纸', '布纹纸 +' + money(book.fees.linen), '珠光纸 +' + money(book.fees.pearl)]}
+                selected={art.material ?? 0}
+                onPick={(material) => change({ material })}
+              />
+            </div>
+          )}
+        </Section>
+      </Accordion>
+      <ArtEditor art={art} change={change} surface={surface} lot={lot} form={form} />
     </>
   )
 }
 export default function Configurator({ live, catalog }: { live: boolean; catalog: Catalog }) {
+  const [expanded, setExpanded] = useState(false)
   const [editingSecond, editSecond] = useState(false)
   const [makingPdf, makePdf] = useState(false)
   const [book, setBook] = useState(catalog)
@@ -281,7 +301,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     if (notice) panel.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center' })
   }, [notice])
   useEffect(() => {
-    if (matchMedia('(max-width:860px)').matches) window.scrollTo(0, 0)
+    setExpanded(step === 3)
+    panel.current?.scrollTo(0, 0)
   }, [step])
   const config = useMemo(() => active(draft), [draft]),
     { form, inner, gift, quantity } = config
@@ -340,6 +361,51 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     }
   }
   const correct = Number.isInteger(+amount) && +amount >= 10 && +amount <= 500
+  const summary = (
+    <div className="orderContents">
+      {(second ? [lot, second] : [lot]).map((batch, i) => (
+        <div key={batch.id}>
+          <b>
+            {second ? (i ? '第二饼 · ' : '第一饼 · ') : ''}
+            {batch.origin} · {batch.year} 年{batch.process}
+          </b>
+          <p>
+            {batch.id} · 海拔 {batch.altitude} · 树龄 {batch.age}
+          </p>
+        </div>
+      ))}
+      <div>
+        <b>
+          {pack.name} · {pack.grams} g / {pack.unit}
+        </b>
+        <p>
+          {config.pair ? '每盒 2 饼 · ' : ''}共 {units} {pack.unit}，净重 {units * pack.grams} g
+        </p>
+        {second && (
+          <p>
+            两款各 {quantity} 饼，{config.secondArt ? '分别印制棉纸' : '共用棉纸，需另贴批次标签'}。
+          </p>
+        )}
+      </div>
+      <div>
+        <b>
+          {config.secondArt ? '第一饼' : ''}
+          {pack.pack}
+        </b>
+        <p>{describe(inner)}</p>
+      </div>
+      {config.secondArt && (
+        <div>
+          <b>第二饼棉纸</b>
+          <p>{describe(config.secondArt)}</p>
+        </div>
+      )}
+      <div>
+        <b>{gift ? pack.gift : '不配礼盒'}</b>
+        {gift && <p>{describe(gift)}</p>}
+      </div>
+    </div>
+  )
   const details = (
     <div className="fees">
       {lines.map((l) => (
@@ -476,7 +542,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       <div>
         <b>采购数量</b>
         <p className="muted">
-          10 套起订，满 {fees.threshold} 套茶价按 {fees.percent}% 计
+          10 套起订 · 满 {fees.threshold} 套茶价 {fees.percent / 10} 折
         </p>
       </div>
       <div className="counter">
@@ -557,13 +623,13 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     </label>
   )
   return (
-    <main>
+    <main className="studio" data-expanded={expanded}>
       <header>
         <Brand />
         <nav aria-label="定制步骤">
           {steps.map((t, i) => (
             <button key={t} aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
-              <span>{i < step ? <Check /> : i + 1}</span>
+              <span>{i < step ? <Check /> : String(i + 1).padStart(2, '0')}</span>
               {t}
             </button>
           ))}
@@ -576,6 +642,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
               setModal('customer')
             }}
           >
+            <ClipboardList />
             我的订单
           </button>
           <button
@@ -599,324 +666,329 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           view={view}
           show={show}
         />
-        <div className="panel" ref={panel}>
-          <div className="content">
-            <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
-            {!modal && updateMessage}
-            {step === 0 && (
-              <>
-                <div className="field">
-                  茶叶形态
-                  <div className="forms">
-                    {(['cake', 'loose'] as Form[]).map((f) => (
-                      <button
-                        key={f}
-                        aria-pressed={form === f}
-                        onClick={() => {
-                          change({ form: f })
-                          show(draft[f].boxed ? 'all' : 'inner')
-                        }}
-                      >
-                        <PackIcon cake={f === 'cake'} />
-                        <span>
-                          {forms[f].name}
-                          <small>
-                            {forms[f].grams} g / {forms[f].unit}
-                          </small>
-                        </span>
-                        {form === f && (
-                          <i>
-                            <Check />
-                          </i>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="field">
-                  制作工艺
-                  <Choices
-                    items={processes}
-                    selected={processes.indexOf(lot.process)}
-                    onPick={(i) => updateLot('process', processes[i])}
-                  />
-                </div>
-                <div className="two">
-                  <Select
-                    label="产地"
-                    icon={<MapPin />}
-                    values={origins}
-                    value={lot.origin}
-                    onChange={(v) => updateLot('origin', v)}
-                  />
-                  <Select
-                    label="原料年份"
-                    icon={<CalendarDays />}
-                    values={years.map((y) => y + ' 年')}
-                    value={lot.year + ' 年'}
-                    onChange={(v) => updateLot('year', v.split(' ')[0])}
-                  />
-                  <Select
-                    label="海拔"
-                    icon={<Mountain />}
-                    values={[...new Set(lots.map((l) => l.altitude))]}
-                    value={lot.altitude}
-                    onChange={(v) => updateLot('altitude', v)}
-                  />
-                  <Select
-                    label="树龄"
-                    icon={<TreePine />}
-                    values={[...new Set(lots.map((l) => l.age))]}
-                    value={lot.age}
-                    onChange={(v) => updateLot('age', v)}
-                  />
-                </div>
-                <div className="muted linked">
-                  <Info />
-                  {lot.id} · 海拔与树龄按在售批次联动
-                </div>
-                {quantityPicker}
-              </>
-            )}
-            {step === 1 && (
-              <Editor
-                book={book}
-                fee={fees.foil}
-                art={inner}
-                form={form}
-                lot={config.secondArt ? lot : printLot(lot, config)}
-                surface={form}
-                change={(p) => {
-                  design({ inner: { ...inner, ...p } })
-                  show('inner')
-                }}
-              />
-            )}
-            {step === 2 && (
-              <>
-                <div className="field">
-                  礼盒类型
-                  <Choices
-                    items={[
-                      '不配礼盒',
-                      forms[form].gift + ' +' + money(fees.gift),
-                      ...(form === 'cake' ? ['双饼礼盒 +' + money(fees.doubleGift)] : []),
-                    ]}
-                    selected={config.pair ? 2 : gift ? 1 : 0}
-                    onPick={(i) => {
-                      editSecond(false)
-                      design({ boxed: !!i, pair: i === 2 })
-                      show(i === 2 ? 'open' : i ? 'box' : 'inner')
-                    }}
-                  />
-                </div>
-                {config.pair && (
+        <aside className="configPane" aria-label="定制选项">
+          <DrawerGrip expanded={expanded} set={setExpanded} />
+          <div className="panel" id="options" ref={panel}>
+            <div className="content">
+              <div className="stepHeading">
+                <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
+                <span>0{step + 1} / 04</span>
+              </div>
+              {!modal && updateMessage}
+              {step === 0 && (
+                <>
                   <div className="field">
-                    <label>
-                      第二饼茶品
-                      <span className="select">
-                        <select
-                          value={config.second || ''}
-                          onChange={(e) => design({ second: e.target.value })}
+                    茶叶形态
+                    <div className="forms">
+                      {(['cake', 'loose'] as Form[]).map((f) => (
+                        <button
+                          key={f}
+                          aria-pressed={form === f}
+                          onClick={() => {
+                            change({ form: f })
+                            show(draft[f].boxed ? 'all' : 'inner')
+                          }}
                         >
-                          <option value="">
-                            与第一饼相同 · {lot.origin} {lot.year} {lot.process}
-                          </option>
-                          {lots
-                            .filter((l) => l.id !== lot.id)
-                            .map((l) => (
-                              <option key={l.id} value={l.id}>
-                                {l.origin} {l.year} {l.process} · {money(l.cake)} · {l.id}
-                              </option>
-                            ))}
-                        </select>
-                        <ChevronDown />
-                      </span>
-                    </label>
-                    {second && (
-                      <small>
-                        {second.altitude} · 树龄 {second.age} ·{' '}
-                        {config.secondArt ? '分别印制棉纸' : '混装需分贴批次标签'}
-                      </small>
-                    )}
-                    <p className="muted">
-                      每盒 2 饼。{quantity} 套共 {units} 饼，折扣按套数计算。
-                    </p>
+                          <PackIcon cake={f === 'cake'} />
+                          <span>
+                            {forms[f].name}
+                            <small>
+                              {forms[f].grams} g / {forms[f].unit}
+                            </small>
+                          </span>
+                          {form === f && (
+                            <i>
+                              <Check />
+                            </i>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="field">
+                    制作工艺
                     <Choices
-                      items={['共用棉纸', '独立设计 +' + money(fees.setup)]}
-                      selected={config.secondArt ? 1 : 0}
+                      items={processes}
+                      selected={processes.indexOf(lot.process)}
+                      onPick={(i) => updateLot('process', processes[i])}
+                    />
+                  </div>
+                  <div className="two">
+                    <Select
+                      label="产地"
+                      icon={<MapPin />}
+                      values={origins}
+                      value={lot.origin}
+                      onChange={(v) => updateLot('origin', v)}
+                    />
+                    <Select
+                      label="原料年份"
+                      icon={<CalendarDays />}
+                      values={years.map((y) => y + ' 年')}
+                      value={lot.year + ' 年'}
+                      onChange={(v) => updateLot('year', v.split(' ')[0])}
+                    />
+                  </div>
+                  <Accordion type="single" collapsible className="folds">
+                    <Section value="batch" title="海拔与树龄" summary={lot.altitude + ' · ' + lot.age}>
+                      <div className="two">
+                        <Select
+                          label="海拔"
+                          icon={<Mountain />}
+                          values={[...new Set(lots.map((l) => l.altitude))]}
+                          value={lot.altitude}
+                          onChange={(v) => updateLot('altitude', v)}
+                        />
+                        <Select
+                          label="树龄"
+                          icon={<TreePine />}
+                          values={[...new Set(lots.map((l) => l.age))]}
+                          value={lot.age}
+                          onChange={(v) => updateLot('age', v)}
+                        />
+                      </div>
+                      <div className="muted linked">
+                        <Info />
+                        {lot.id} · 海拔与树龄按在售批次联动
+                      </div>
+                    </Section>
+                  </Accordion>
+                  {quantityPicker}
+                </>
+              )}
+              {step === 1 && (
+                <Editor
+                  book={book}
+                  fee={fees.foil}
+                  art={inner}
+                  form={form}
+                  lot={config.secondArt ? lot : printLot(lot, config)}
+                  surface={form}
+                  change={(p) => {
+                    design({ inner: { ...inner, ...p } })
+                    show('inner')
+                  }}
+                />
+              )}
+              {step === 2 && (
+                <>
+                  <div className="field">
+                    礼盒类型
+                    <Choices
+                      items={[
+                        '不配礼盒',
+                        forms[form].gift + ' +' + money(fees.gift),
+                        ...(form === 'cake' ? ['双饼礼盒 +' + money(fees.doubleGift)] : []),
+                      ]}
+                      selected={config.pair ? 2 : gift ? 1 : 0}
                       onPick={(i) => {
-                        design({
-                          independent: !!i,
-                          secondArt: current.secondArt ?? (i ? { ...inner } : undefined),
-                        })
-                        editSecond(!!i)
-                        show(i ? 'inner' : 'open')
+                        editSecond(false)
+                        design({ boxed: !!i, pair: i === 2 })
+                        show(i === 2 ? 'open' : i ? 'box' : 'inner')
                       }}
                     />
-                    {config.secondArt && (
-                      <>
-                        <p className="muted">第一饼在「单品包装」编辑。独立设计按两面棉纸计制版费。</p>
-                        <Choices
-                          items={['第二饼棉纸', '礼盒封面']}
-                          selected={editingSecond ? 0 : 1}
-                          onPick={(i) => {
-                            editSecond(!i)
-                            show(i ? 'box' : 'inner')
-                          }}
-                        />
-                      </>
-                    )}
                   </div>
-                )}
-                {config.secondArt && editingSecond ? (
-                  <Editor
-                    book={book}
-                    key="second"
-                    fee={fees.foil}
-                    art={config.secondArt}
-                    form="cake"
-                    surface="cake"
-                    lot={second ?? lot}
-                    change={(p) => {
-                      design({ secondArt: { ...config.secondArt!, ...p } })
-                      show('inner')
-                    }}
-                  />
-                ) : gift ? (
-                  <>
-                    <button
-                      className="copy"
-                      onClick={() => {
-                        design({ box: { ...gift, title: inner.title, sign: inner.sign } })
-                        show('box')
-                      }}
-                    >
-                      <Copy />
-                      复制单品文案到盒盖
-                    </button>
+                  {config.pair && (
+                    <div className="field">
+                      <label>
+                        第二饼茶品
+                        <span className="select">
+                          <select
+                            value={config.second || ''}
+                            onChange={(e) => design({ second: e.target.value })}
+                          >
+                            <option value="">
+                              与第一饼相同 · {lot.origin} {lot.year} {lot.process}
+                            </option>
+                            {lots
+                              .filter((l) => l.id !== lot.id)
+                              .map((l) => (
+                                <option key={l.id} value={l.id}>
+                                  {l.origin} {l.year} {l.process} · {money(l.cake)} · {l.id}
+                                </option>
+                              ))}
+                          </select>
+                          <ChevronDown />
+                        </span>
+                      </label>
+                      {second && (
+                        <small>
+                          {second.altitude} · 树龄 {second.age} ·{' '}
+                          {config.secondArt ? '分别印制棉纸' : '混装需分贴批次标签'}
+                        </small>
+                      )}
+                      <p className="muted">
+                        每盒 2 饼。{quantity} 套共 {units} 饼，折扣按套数计算。
+                      </p>
+                      <Choices
+                        items={['共用棉纸', '独立设计 +' + money(fees.setup)]}
+                        selected={config.secondArt ? 1 : 0}
+                        onPick={(i) => {
+                          design({
+                            independent: !!i,
+                            secondArt: current.secondArt ?? (i ? { ...inner } : undefined),
+                          })
+                          editSecond(!!i)
+                          show(i ? 'inner' : 'open')
+                        }}
+                      />
+                      {config.secondArt && (
+                        <>
+                          <p className="muted">第一饼在「单品包装」编辑。独立设计按两面棉纸计制版费。</p>
+                          <Choices
+                            items={['第二饼棉纸', '礼盒封面']}
+                            selected={editingSecond ? 0 : 1}
+                            onPick={(i) => {
+                              editSecond(!i)
+                              show(i ? 'box' : 'inner')
+                            }}
+                          />
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {config.secondArt && editingSecond ? (
                     <Editor
                       book={book}
+                      key="second"
                       fee={fees.foil}
-                      art={gift}
-                      form={form}
-                      lot={printLot(lot, config)}
-                      surface={config.pair ? 'pair' : 'box'}
+                      art={config.secondArt}
+                      form="cake"
+                      surface="cake"
+                      lot={second ?? lot}
                       change={(p) => {
-                        design({ box: { ...gift, ...p } })
-                        show('box')
+                        design({ secondArt: { ...config.secondArt!, ...p } })
+                        show('inner')
                       }}
                     />
-                  </>
-                ) : (
-                  <p className="muted">保留{pack.pack}包装，已扣除礼盒和盒面制版费用。</p>
-                )}
-              </>
-            )}
-            {step === 3 && (
-              <>
-                <section className="summary">
-                  <b>
-                    {lot.origin} · {lot.year} 年{lot.process}　{pack.grams} g / {pack.unit}
-                  </b>
-                  <p>
-                    {second && (
-                      <>
-                        第二饼 · {second.origin} {second.year} {second.process} {second.id}
-                        <br />
-                      </>
-                    )}
-                    {config.secondArt ? '第一饼' : ''}
-                    {pack.pack}　{describe(inner)}
-                    {config.secondArt && (
-                      <>
-                        <br />
-                        第二饼棉纸　{describe(config.secondArt)}
-                      </>
-                    )}
-                  </p>
-                  <p>
-                    {gift ? pack.gift : '礼盒'}　{gift ? describe(gift) : '无'}
-                  </p>
-                  <p>
-                    {config.pair ? '每盒 2 饼 · ' : ''}共 {units} {pack.unit}，净重 {units * pack.grams} g
-                  </p>
-                </section>
-                <button
-                  className="artLaunch"
-                  disabled={makingPdf || !!latest || !correct}
-                  onClick={async () => {
-                    makePdf(true)
-                    try {
-                      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog', {
-                        cache: 'no-store',
-                      })
-                      if (!res.ok) throw Error()
-                      const latestBook: Catalog = await res.json()
-                      if (latestBook.edition !== book.edition) {
-                        setLatest(latestBook)
-                        return
+                  ) : gift ? (
+                    <>
+                      <button
+                        className="copy"
+                        onClick={() => {
+                          design({ box: { ...gift, title: inner.title, sign: inner.sign } })
+                          show('box')
+                        }}
+                      >
+                        <Copy />
+                        复制单品文案到盒盖
+                      </button>
+                      <Editor
+                        book={book}
+                        fee={fees.foil}
+                        art={gift}
+                        form={form}
+                        lot={printLot(lot, config)}
+                        surface={config.pair ? 'pair' : 'box'}
+                        change={(p) => {
+                          design({ box: { ...gift, ...p } })
+                          show('box')
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <p className="muted">保留{pack.pack}包装，已扣除礼盒和盒面制版费用。</p>
+                  )}
+                </>
+              )}
+              {step === 3 && (
+                <>
+                  <Accordion type="single" collapsible className="folds">
+                    <Section
+                      title="选配清单"
+                      value="order"
+                      summary={
+                        lot.origin + ' · ' + lot.year + ' 年' + lot.process + ' · ' + quantity + ' 套'
                       }
-                      await (
-                        await import('../lib/estimatePdf')
-                      ).downloadEstimate(configSchema.parse(config), latestBook)
-                    } catch {
-                      tell('报价单生成失败，请检查网络后重试。')
-                    } finally {
-                      makePdf(false)
-                    }
-                  }}
-                >
-                  {makingPdf ? '正在生成…' : '下载 PDF 报价单'}
+                    >
+                      {summary}
+                    </Section>
+                  </Accordion>
+                  {quantityPicker}
+                  <button
+                    className="pdfLink"
+                    disabled={makingPdf || !!latest || !correct}
+                    onClick={async () => {
+                      makePdf(true)
+                      try {
+                        const res = await fetch(
+                          (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog',
+                          {
+                            cache: 'no-store',
+                          },
+                        )
+                        if (!res.ok) throw Error()
+                        const latestBook: Catalog = await res.json()
+                        if (latestBook.edition !== book.edition) {
+                          setLatest(latestBook)
+                          return
+                        }
+                        await (
+                          await import('../lib/estimatePdf')
+                        ).downloadEstimate(configSchema.parse(config), latestBook)
+                      } catch {
+                        tell('报价单生成失败，请检查网络后重试。')
+                      } finally {
+                        makePdf(false)
+                      }
+                    }}
+                  >
+                    <FileDown />
+                    {makingPdf ? '正在生成…' : '下载 PDF 报价单'}
+                  </button>
+                  {field('联系人', 'name', '请填写姓名', 40)}
+                  {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
+                  <Accordion type="single" collapsible className="folds">
+                    <Section
+                      value="extra"
+                      title="交期与备注"
+                      summary={contact.date || (contact.note ? '已填写备注' : '选填')}
+                    >
+                      {field('期望交期', 'date', '', 10)}
+                      {field('备注', 'note', '其他定制需求', 300)}
+                    </Section>
+                  </Accordion>
+                  <p className="muted">
+                    {live
+                      ? '提交时会将以上信息发送给厂家。'
+                      : '演示模式，请使用测试信息。采购单保存在服务器，不发送邮件。'}
+                  </p>
+                </>
+              )}
+              {notice && <p role="alert">{notice}</p>}
+            </div>
+          </div>
+          <footer>
+            <div className="bill">
+              <div className="figure">
+                <span>预估总价</span>
+                <strong aria-live="polite">{latest ? '待更新' : correct ? money(total) : '—'}</strong>
+              </div>
+              <button aria-label="费用明细" onClick={() => setModal('fees')} disabled={!!latest}>
+                费用明细
+                <ChevronUp />
+              </button>
+            </div>
+            <div className="actions">
+              {step > 0 && (
+                <button aria-label="上一步" className="back" onClick={() => go(step - 1)}>
+                  <ArrowLeft />
                 </button>
-                {quantityPicker}
-                {field('联系人', 'name', '请填写姓名', 40)}
-                {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
-                {field('期望交期（选填）', 'date', '', 10)}
-                {field('备注（选填）', 'note', '其他定制需求', 300)}
-                <p className="muted">
-                  {live
-                    ? '提交时会将以上信息发送给厂家。'
-                    : '演示模式，请使用测试信息。采购单保存在服务器，不发送邮件。'}
-                </p>
-              </>
-            )}
-            {notice && <p role="alert">{notice}</p>}
-          </div>
-        </div>
+              )}
+              <Button size="lg" className="primary" onClick={() => (step === 3 ? check() : go(step + 1))}>
+                {step === 3 ? (
+                  '预览采购邮件'
+                ) : (
+                  <>
+                    下一步<span>{steps[step + 1]}</span>
+                  </>
+                )}
+                <ArrowRight />
+              </Button>
+            </div>
+          </footer>
+        </aside>
       </div>
-      <footer>
-        <div className="bill">
-          <div className="figure">
-            <span>
-              <span className="narrow">示例</span>预估总价
-            </span>
-            <strong aria-live="polite">{latest ? '待更新' : correct ? money(total) : '—'}</strong>
-          </div>
-          <button onClick={() => setModal('fees')} disabled={!!latest}>
-            费用明细
-            <ChevronUp />
-          </button>
-          <span className="demo">示例价格 · 税运另议</span>
-        </div>
-        <div className="actions">
-          {step > 0 && (
-            <button aria-label="上一步" className="back" onClick={() => go(step - 1)}>
-              <ArrowLeft />
-            </button>
-          )}
-          <button className="primary" onClick={() => (step === 3 ? check() : go(step + 1))}>
-            {step === 3 ? (
-              '预览采购邮件'
-            ) : (
-              <>
-                下一步<span>{steps[step + 1]}</span>
-              </>
-            )}
-            <ArrowRight />
-          </button>
-        </div>
-      </footer>
       <dialog
         ref={dialog}
         onCancel={(e) => {
@@ -1073,7 +1145,27 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           ) : (
             <>
               {updateMessage}
-              <pre>{letter(config, contact, book)}</pre>
+              <div className="orderReview">
+                <div className="reviewTotal">
+                  <span>
+                    {pack.name} · {quantity} 套
+                  </span>
+                  <strong>{money(total)}</strong>
+                </div>
+                <p>
+                  {contact.name}　{contact.address}
+                </p>
+                <p>期望交期　{contact.date || '待商定'}</p>
+                {contact.note && <p>备注　{contact.note}</p>}
+              </div>
+              <Accordion type="single" collapsible className="folds" defaultValue="spec">
+                <Section title="茶品与包装" value="spec">
+                  {summary}
+                </Section>
+                <Section title="费用明细" value="fees" summary={money(total)}>
+                  {details}
+                </Section>
+              </Accordion>
               <p className="muted">
                 附{pack.pack}
                 {form === 'loose' ? '正面、侧面及背面' : ''}

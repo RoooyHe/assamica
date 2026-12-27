@@ -1,5 +1,5 @@
 .factory {
-  background: #f6f7f4;
+  background: #f7f8f6;
   min-height: 100dvh;
   font-size: 14px;
   --edge: #e2e7df;
@@ -26,7 +26,8 @@
 .factory .factoryBar {
   background: #fff;
   border-bottom: 1px solid var(--edge);
-  padding: 20px 5vw;
+  padding: 0 5vw;
+  height: clamp(62px, 8vh, 76px);
 }
 .factory .wordmark {
   font:
@@ -80,13 +81,17 @@
 }
 .factory .factoryTabs {
   margin-top: 22px;
-  border-bottom: 1px solid #d5dcd3;
-  gap: 32px;
+  border-bottom: 1px solid var(--border);
+  gap: 30px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .factory .factoryTabs button {
   color: var(--quiet);
   padding: 14px 1px;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 15px;
 }
 .factory .factoryTabs button[aria-pressed='true'] {
@@ -138,7 +143,7 @@
 .factory .pricing,
 .factory .login {
   border: 1px solid var(--edge);
-  border-radius: 13px;
+  border-radius: 16px;
   background: white;
 }
 .factory .scrollTable {
@@ -156,7 +161,7 @@
   padding: 14px clamp(10px, 1.4vw, 22px);
 }
 .factory th {
-  background: #edf1eb;
+  background: #eff3ef;
   color: #58665c;
   font-weight: 500;
   font-size: 13px;
@@ -261,10 +266,37 @@
   color: #983718;
 }
 .factory .login {
-  max-width: 400px;
-  margin: 10vh auto;
+  max-width: min(400px, 90vw);
+  margin: 14vh auto;
+  box-shadow: 0 14px 55px #123e3009;
   display: grid;
   gap: 20px;
+}
+.factory .loginTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--green);
+}
+.factory .loginTitle svg {
+  width: 24px;
+  height: 24px;
+}
+.factory .login input {
+  height: 46px;
+  border-radius: 10px;
+}
+.factory .login .primary {
+  border-radius: 12px;
+  height: 46px;
+}
+.factory .headRow h1 {
+  font-size: 26px;
+  color: #122f25;
+}
+.factory .factoryTabs svg {
+  width: 17px;
+  height: 17px;
 }
 .factory .nothing {
   text-align: center;
@@ -425,6 +457,7 @@
   }
   .factory .factoryTabs button {
     font-size: 13px;
+    padding-inline: 4px;
   }
   .factory .factoryTabs svg {
     display: none;
