@@ -162,7 +162,7 @@ function fibers(c: Pen, w: number, h: number, strength: number) {
 export function printTitle(c: Pen, a: Art, surface: Surface, mask = false) {
   const text = Array.from(a.title.trim() || '茶')
   const { x, y, scale } = placement(surface, a, 'title')
-  const fs = titleSize(a) * scale
+  const fs = titleSize(a, surface) * scale
   c.save()
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -212,6 +212,115 @@ function raster(mark: HTMLCanvasElement, data: NonNullable<Art['logo']>) {
   ctx.putImageData(img, 0, 0)
   return mark
 }
+function sealBands(c: Pen, w: number, h: number, back: boolean) {
+  c.save()
+  if (back) {
+    const seam = c.createLinearGradient(w * 0.415, 0, w * 0.505, 0)
+    for (const [i, color] of [
+      '#0000',
+      '#0d1d1088',
+      '#fff4',
+      '#fff1',
+      '#fff1',
+      '#fff1',
+      '#fff1',
+      '#fff1',
+      '#fff1',
+      '#13271244',
+      '#0000',
+    ].entries())
+      seam.addColorStop(i / 10, color)
+    c.fillStyle = seam
+    c.fillRect(w * 0.415, 0, w * 0.09, h)
+  }
+  // Alternating rows of indentations where the hot jaws crimp the film.
+  for (const edge of [0, h - 174]) {
+    c.fillStyle = '#10291017'
+    c.fillRect(0, edge, w, 174)
+    for (let i = 0; i < 8; i++) {
+      const y = edge + 15 + i * 20
+      for (let x = i % 2 ? 0 : 10; x < w; x += 20) {
+        dot(c, x, y - 2, 8, '#13200855')
+        dot(c, x, y + 3, 7, '#ffffdf4a')
+        dot(c, x, y, 6, '#20382144')
+      }
+    }
+  }
+  c.restore()
+}
+
+function pouchLabel(c: Pen, lot: Lot, ink: string) {
+  c.save()
+  c.translate(size('loose').w, 0)
+  c.rotate(Math.PI / 2)
+  c.fillStyle = c.strokeStyle = ink
+  c.lineWidth = 4
+  c.textAlign = 'left'
+  const panels = [
+    [
+      ['品名', '普洱' + lot.process],
+      ['形态', '散茶'],
+      ['净含量', forms.loose.grams + ' g'],
+      ['批次', lot.id],
+    ],
+    [
+      ['产区', lot.origin],
+      ['年份', String(lot.year)],
+      ['海拔', lot.altitude],
+      ['树龄', lot.age],
+    ],
+  ]
+  panels.forEach((rows, index) => {
+    const x = 467 + index * 1060
+    rows.forEach(([key, value], i) => {
+      const y = 155 + i * 83
+      c.font = '44px "Microsoft YaHei",sans-serif'
+      c.fillText(key, x, y)
+      c.fillText(value, x + 199, y, 705)
+    })
+    line(c, x, 459, x + 862, 459)
+  })
+  c.textAlign = 'center'
+  c.font = '49px "Songti SC",SimSun,serif'
+  c.fillText('冲 泡 建 议', 1160, 785)
+  line(c, 467, 785, 955, 785)
+  line(c, 1365, 785, 1853, 785)
+  ;['温杯', '投茶', '注水', '出汤', '品饮'].forEach((v, i) => {
+    const x = 543 + i * 306
+    c.save()
+    c.translate(x, 963)
+    c.strokeRect(-56, -43, 112, 2)
+    c.beginPath()
+    c.moveTo(-55, -42)
+    c.quadraticCurveTo(-44, 47, 0, 47)
+    c.quadraticCurveTo(44, 47, 55, -42)
+    c.stroke()
+    line(c, -30, 51, 30, 51)
+    if (i === 1) {
+      for (const dx of [-16, 0, 16]) line(c, dx, -72 + dx / 2, dx + 8, -59 + dx / 2)
+    } else if (i === 2) {
+      line(c, 59, -107, 0, -16)
+      line(c, 71, -107, 14, -16)
+    } else {
+      for (const dx of [-12, 12]) {
+        c.beginPath()
+        c.moveTo(dx, -58)
+        c.bezierCurveTo(dx + 18, -74, dx - 14, -78, dx, -103)
+        c.stroke()
+      }
+    }
+    c.font = '40px "Microsoft YaHei",sans-serif'
+    c.fillText(v, 0, 109)
+    c.restore()
+  })
+  c.beginPath()
+  c.arc(2215, 930, 140, 0, Math.PI * 2)
+  c.stroke()
+  c.font = '158px ' + families[0]
+  c.fillText('茶', 2215, 928)
+  c.restore()
+}
+
 export function drawBackground(
   c: Pen,
   surface: Surface,
@@ -242,7 +351,7 @@ export function drawBackground(
       img.height * scale,
     )
     c.restore()
-  } else if (!back) {
+  } else if (!back && a.pattern !== 4) {
     c.save()
     c.scale(w / 1200, 1)
     if (a.pattern >= 2) motif(c, h, dark, foil, a.pattern)
@@ -326,20 +435,8 @@ export function drawBackground(
     if (back) dot(c, 0, 0, 215, base)
     c.restore()
   }
-  if (surface === 'loose') {
-    for (let y of [64, 118, 133, h - 54]) {
-      c.fillStyle = '#0002'
-      c.fillRect(0, y, w, 5)
-      c.fillStyle = '#fff4'
-      c.fillRect(0, y + 6, w, 3)
-    }
-    for (let i = 0; i < 16; i++) {
-      c.fillStyle = '#0001'
-      c.fillRect(0, i * 3, w, 1)
-      c.fillRect(0, h - i * 3, w, 1)
-    }
-  }
-  fibers(c, w, h, dark ? 18 : 22)
+  if (surface === 'loose') sealBands(c, w, h, back)
+  fibers(c, w, h, surface === 'loose' ? 9 : dark ? 18 : 22)
   c.restore()
 }
 // Both renderers consume the same bounded RGBA buffer. Never read URLs from a design.
@@ -379,23 +476,57 @@ export function drawLayers(
     c.font = size + 'px ' + font
     Array.from(t).forEach((v, i, list) => c.fillText(v, x, mid + (i - (list.length - 1) / 2) * step))
   }
-  if (!back) {
+  const bag = surface === 'loose'
+  if (bag && back) pouchLabel(c, lot, ink)
+  else if (!back) {
     if (a.logo) {
       const mark = logoCanvas ?? document.createElement('canvas')
       raster(mark, a.logo)
       const { x, y, width, height } = placement(surface, a, 'logo')
       c.drawImage(mark, x - width / 2, y - height / 2, width, height)
+    } else if (bag) {
+      c.save()
+      c.translate(64, 0)
+      label('ASSAMICA', h * 0.175, 60, ink, 7)
+      c.strokeStyle = ink
+      c.lineWidth = 3
+      line(c, 462, h * 0.194, 738, h * 0.194)
+      c.restore()
+      c.save()
+      c.translate(406, h * 0.178)
+      c.strokeStyle = ink
+      c.lineWidth = 7
+      c.beginPath()
+      c.arc(0, 0, 62, 0, Math.PI * 2)
+      c.stroke()
+      c.clip()
+      for (let i = 0; i < 3; i++) {
+        const y = i * 23
+        c.beginPath()
+        c.moveTo(-65, 23 + y)
+        c.lineTo(-21, -27 + y)
+        c.lineTo(44, 54 + y)
+        c.stroke()
+        c.beginPath()
+        c.moveTo(-4, -5 + y)
+        c.lineTo(19, -35 + y)
+        c.lineTo(65, 22 + y)
+        c.stroke()
+      }
+      c.restore()
     } else label('ASSAMICA', h * (cake ? 0.147 : 0.127), 33, ink, 10)
     printTitle(c, a, surface)
-    vertical(
-      lot.mixed ? '双茗普洱' : lot.origin + '普洱' + lot.process,
-      w / 2 - (a.layout?.horizontal ? 338 : 134),
-      h * 0.424,
-      families[1],
-      33,
-      44,
-      ink,
-    )
+    if (bag) label(lot.origin + ' · 普洱' + lot.process, h * 0.727, 57, ink, 6)
+    else
+      vertical(
+        lot.mixed ? '双茗普洱' : lot.origin + '普洱' + lot.process,
+        w / 2 - (a.layout?.horizontal ? 338 : 134),
+        h * 0.424,
+        families[1],
+        33,
+        44,
+        ink,
+      )
     const pos = placement(surface, a, 'sign')
     c.save()
     c.translate(pos.x, pos.y)
@@ -418,9 +549,9 @@ export function drawLayers(
         forms[form].grams +
         ' g' +
         (surface === 'pair' ? ' × 2' : ''),
-      h * 0.816,
-      34,
-      dark ? '#ffebc4' : '#102f26',
+      h * (bag ? 0.802 : 0.816),
+      bag ? 57 : 34,
+      bag ? ink : dark ? '#ffebc4' : '#102f26',
       3,
     )
     c.restore()

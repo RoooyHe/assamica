@@ -37,6 +37,15 @@ export function renderProofs(config: Config, lot: Lot, second?: Lot) {
       ctx.arc(600, 600, 588, 0, 2 * Math.PI)
       ctx.fill('evenodd')
     }
+    if (kind === 'loose') {
+      // Keep one attachment per item, with the same face order as the flat preview.
+      const proof = createCanvas(w * 2, h)
+      const both = proof.getContext('2d')
+      both.drawImage(canvas, 0, 0)
+      drawArt(ctx as unknown as CanvasRenderingContext2D, kind, art, printedLot, config.form, true)
+      both.drawImage(canvas, w, 0)
+      return proof.toBuffer('image/jpeg', 90)
+    }
     return canvas.toBuffer('image/jpeg', 90)
   }
   return {

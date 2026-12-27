@@ -43,6 +43,7 @@ export default function Preview({
   const [full, expand] = useState(false)
   const pose = useRef(home),
     drag = useRef<{ x: number; y: number; start: Pose } | null>(null)
+  const [sleeve, setSleeve] = useState(false)
   const [unwrapped, unwrap] = useState(false)
   const [override, overrideSecond] = useState<boolean | null>(null)
   useEffect(() => {
@@ -104,6 +105,7 @@ export default function Preview({
           const sheets = [
             artwork(config.form, config.inner, config.secondArt ? lot : printLot(lot, config), config.form),
           ]
+          if (config.form === 'loose') sheets.push(artwork('loose', config.inner, lot, 'loose', true))
           if (config.secondArt) sheets.push(artwork('cake', config.secondArt, second ?? lot, 'cake'))
           if (config.gift)
             sheets.push(
@@ -130,7 +132,7 @@ export default function Preview({
                 undefined,
                 unwrapped,
               )
-            } else engine.current?.update(config, lot, actual, pose.current, rev, second)
+            } else engine.current?.update(config, lot, actual, pose.current, rev, second, false, sleeve)
           } catch {
             fail(true)
           }
@@ -139,7 +141,7 @@ export default function Preview({
       actual === 'inner' || actual === 'box' ? 85 : 0,
     )
     return () => window.clearTimeout(timer)
-  }, [actual, ready, rev, config, lot, second, unwrapped, right])
+  }, [actual, ready, rev, config, lot, second, unwrapped, right, sleeve])
   const choices: [View, string][] = [
     ...(config.gift ? [['all', '组合'] as [View, string]] : []),
     ['inner', pack.name],
@@ -187,7 +189,7 @@ export default function Preview({
       >
         导出 PNG
       </button>
-      <div className="viewport">
+      <div className={actual === 'inner' && config.form === 'loose' ? 'viewport loose' : 'viewport'}>
         {!ready && !failed && <div className="loading">正在载入包装…</div>}
         <canvas
           ref={canvas}
@@ -247,6 +249,15 @@ export default function Preview({
           )}
           <button aria-pressed={unwrapped} onClick={() => unwrap(!unwrapped)}>
             {unwrapped ? '包回棉纸' : '查看裸饼'}
+          </button>
+        </div>
+      )}
+      {actual === 'inner' && config.form === 'loose' && (
+        <div className="cakeTools">
+          <button onClick={() => move({ ...pose.current, yaw: -0.08, pitch: -0.16 })}>正面</button>
+          <button onClick={() => move({ ...pose.current, yaw: Math.PI - 0.08, pitch: -0.16 })}>背面</button>
+          <button aria-pressed={sleeve} title="仅供预览，不计入报价" onClick={() => setSleeve(!sleeve)}>
+            透明外盒
           </button>
         </div>
       )}

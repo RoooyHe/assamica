@@ -645,7 +645,7 @@ footer {
   flex: 1;
   flex-direction: column;
   font-size: 13px;
-  padding: 7px;
+  padding: 7px 1px;
 }
 .colors i {
   border-radius: 50%;

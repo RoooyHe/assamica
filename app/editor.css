@@ -60,7 +60,7 @@
   filter: drop-shadow(0 9px 12px #493d2a24);
 }
 .printSheet.loose {
-  max-width: 336px;
+  max-width: min(220px, 25dvh);
 }
 .printSheet.pair {
   max-width: 560px;
@@ -196,7 +196,7 @@
     max-width: min(270px, 34dvh);
   }
   .printSheet.loose {
-    max-width: 24dvh;
+    max-width: 14dvh;
   }
   .printSheet.pair {
     max-width: 50dvh;
@@ -238,7 +238,13 @@
   border-radius: 50%;
 }
 .presets.loose canvas {
-  width: 59%;
+  width: 35%;
+}
+.sheets.loose:has(canvas:nth-child(3)) canvas:not(:last-child) {
+  max-width: 22%;
+}
+.sheets.loose:has(canvas:nth-child(3)) canvas:last-child {
+  max-width: 44%;
 }
 .cakeTools {
   position: absolute;
@@ -271,6 +277,9 @@
   max-width: 46%;
 }
 @media (max-width: 860px) {
+  .preview .viewport.loose {
+    inset: 6% 0 12%;
+  }
   .cakeTools {
     top: 9px;
     left: 54%;

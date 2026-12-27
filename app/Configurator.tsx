@@ -97,10 +97,9 @@ function PackIcon({ cake }: { cake: boolean }) {
         </g>
       ) : (
         <g>
-          <path d="M17 6h36l2 20 4 26q-19 5-46 0l4-28z" fill="#f5efdf" />
-          <path d="M17 12h36m-36 4h36M14 49q18 3 44 0M49 17l4 32" strokeWidth="1" />
-          <circle cx="33" cy="32" r="11" fill="#fffcf4" />
-          <path d="M24 35l7-7 8 8m-6-6 3-3 6 7M28 38h10" />
+          <path d="M25 6q0-2 2-2h11l1 2 1-2h5q2 0 2 2v45l-1 5H26l-1-5z" fill="#e3ead8" />
+          <path d="M25 8h22M25 50h22M26 53h20M31 15h10M32 44h8" strokeWidth="1" />
+          <path d="M36 20v5m0 3v5m0 3v4" strokeWidth="3" />
         </g>
       )}
     </svg>
@@ -1077,6 +1076,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
               <pre>{letter(config, contact, book)}</pre>
               <p className="muted">
                 附{pack.pack}
+                {form === 'loose' ? '正反面' : ''}
                 {gift ? '及盒面' : ''}效果校样。
                 {live ? '确认后将向厂家提交采购需求与联系方式。' : '演示模式，仅保存采购单及邮件草稿。'}
               </p>

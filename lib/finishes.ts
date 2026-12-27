@@ -44,7 +44,16 @@ export function printed(map: T.Texture, kind: Surface, design: Art, env: T.Textu
       data.data[k] =
         126 + grain + (design.material === 1 ? 40 * (Math.sin(x * 1.047) + Math.cos(y * 1.047)) : 0)
       data.data[k + 1] =
-        (cake ? 224 : design.material === 2 ? 88 : design.material === 1 ? 231 : 198) + grain * 0.4
+        (cake
+          ? 224
+          : kind === 'loose'
+            ? 137
+            : design.material === 2
+              ? 88
+              : design.material === 1
+                ? 231
+                : 198) +
+        grain * 0.4
       data.data[k + 2] = 0
       data.data[k + 3] = 255
     }

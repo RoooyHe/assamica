@@ -17,9 +17,10 @@ export const palettes = [
   { name: '松石绿', base: '#143e32', ink: '#f2d399', foil: '#c79f5e' },
   { name: '朱砂红', base: '#862f24', ink: '#ffe0a5', foil: '#ce9c58' },
   { name: '玄青黑', base: '#212d35', ink: '#f1dcbb', foil: '#c6a76e' },
+  { name: '茶青绿', base: '#50883f', ink: '#ffe3a0', foil: '#f6cd7a' },
 ]
 export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
-export const patterns = ['远山', '云海', '涟漪', '竹影']
+export const patterns = ['远山', '云海', '涟漪', '竹影', '素面']
 export const edition = 'demo-v1'
 
 // Each row contains the price of one cake and one pouch for this sample batch.
@@ -311,12 +312,14 @@ export function blankDesign() {
   }
 }
 export function initial(book: Catalog = defaultCatalog) {
+  const loose = blankDesign()
+  loose.inner = { ...loose.inner, color: 4, pattern: 4 }
   return {
     form: 'cake' as Form,
     lot: book.lots[0].id,
     quantity: 20,
     cake: blankDesign(),
-    loose: blankDesign(),
+    loose,
   }
 }
 export type Draft = ReturnType<typeof initial>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bagWidth, bagHeight } from './pouch'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Form, Lot } from './catalog'
 
@@ -134,8 +135,8 @@ export function caseBox(
     const hole = new T.Path()
     if (form === 'cake') hole.absarc(center, 0, 2.255, 0, 2 * Math.PI, true)
     else {
-      const x = 1.7,
-        y = 2.32
+      const x = bagWidth / 2 + 0.077,
+        y = bagHeight / 2 + 0.08
       hole.moveTo(-x, -y)
       hole.lineTo(-x, y)
       hole.lineTo(x, y)
@@ -159,6 +160,7 @@ export function caseBox(
   group.add(insert)
   if (form === 'cake') slab(group, 4.76 + extra, 4.76, 0.65, 0, 2.57, -0.445, bed)
 
+  if (form === 'loose') slab(group, 4.76, 4.76, 0.55, 0, 2.57, -0.475, bed)
   if (pair) slab(group, 9.65, 0.066, 0.097, 0, 5.1, 0.754, wall)
   const hinge = new T.Group()
   hinge.name = 'hinge'

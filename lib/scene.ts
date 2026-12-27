@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { teaMaterial } from './tea'
+import { pouch, bagHeight } from './pouch'
 import { caseBox } from './giftBox'
 import { printed, softboxes } from './finishes'
 import { artwork, type Surface } from './artwork'
@@ -106,37 +107,6 @@ function disk(front: T.Material, back: T.Texture | null, color: string) {
   obj.position.y = 2.22
   return obj
 }
-function pouch(front: T.Material, back: T.Texture, color: string) {
-  const g = new T.BoxGeometry(3.25, 4.54, 1, 56, 80, 4)
-  const pos = g.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) / 1.625,
-      t = pos.getY(i) / 4.54 + 0.5,
-      z = pos.getZ(i)
-    const puff =
-      Math.sqrt(Math.max(0, 1 - x * x)) *
-      Math.min(1, Math.max(0, (0.91 - t) * 5)) *
-      Math.min(1, t * 6 + 0.55)
-    const fold =
-      0.026 * Math.sin(36 * x + 6 * t) * Math.abs(x) ** 4 + 0.02 * Math.cos(39 * t + x) * Math.abs(x) ** 3
-    pos.setXYZ(
-      i,
-      x * (1.56 + 0.065 * Math.cos(t * 5)),
-      t * 4.54,
-      z * (0.045 + puff * 1.39 + fold) + 0.025 * Math.sin(x * 7 + 2 * t),
-    )
-  }
-  g.computeVertexNormals()
-  const side = new T.MeshStandardMaterial({ color })
-  return new T.Mesh(g, [
-    side,
-    side,
-    side,
-    side,
-    front,
-    new T.MeshStandardMaterial({ map: back, roughness: 0.82 }),
-  ])
-}
 export function studio(el: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({
     canvas: el,
@@ -198,7 +168,7 @@ export function studio(el: HTMLCanvasElement) {
         if (inner) {
           inner.quaternion.copy(box.quaternion).multiply(casing.quaternion)
           inner.position
-            .set(0, inner.userData.bag ? 0.3 : 0.35, inner.userData.bag ? -0.018 : 0.097)
+            .set(0, inner.userData.bag ? 2.57 - bagHeight / 2 : 0.35, inner.userData.bag ? 0.12 : 0.097)
             .applyQuaternion(casing.quaternion)
             .add(casing.position)
             .applyQuaternion(box.quaternion)
@@ -208,6 +178,7 @@ export function studio(el: HTMLCanvasElement) {
         }
       }
     }
+    const singleBag = view === 'inner' && products.get('inner')?.mesh.userData.bag
     const span =
       Math.max(
         pair && view !== 'inner'
@@ -218,11 +189,18 @@ export function studio(el: HTMLCanvasElement) {
             ? 9.95
             : 7.7 + shift * 4.7,
         ((pair && isBox() ? 7.25 + openness * 4.65 : 7.25 + Math.sin(arc) * 1.8) * width) / height,
-      ) / pose.zoom
+      ) /
+      (pose.zoom * (singleBag ? (height < 375 ? 1.04 : 1.12) : 1))
     const vertical = (span * height) / width
     Object.assign(camera, { left: -span / 2, right: span / 2, top: vertical / 2, bottom: -vertical / 2 })
     const angle = 0.235 + pose.pitch
-    const y = view === 'all' ? 2.55 : view === 'inner' ? 2.15 : 2.48 + (pair ? openness * 1.95 : 0)
+    const y = singleBag
+      ? 2.41
+      : view === 'all'
+        ? 2.55
+        : view === 'inner'
+          ? 2.15
+          : 2.48 + (pair ? openness * 1.95 : 0)
     camera.position.set(0, y + 24 * Math.sin(angle), 24 * Math.cos(angle))
     camera.lookAt(0, y, 0)
     camera.updateProjectionMatrix()
@@ -266,6 +244,7 @@ export function studio(el: HTMLCanvasElement) {
     revision: number,
     second?: Lot,
     raw = false,
+    displaySleeve = false,
   ) {
     pair = !!c.pair
     view = next
@@ -302,12 +281,12 @@ export function studio(el: HTMLCanvasElement) {
           return isBox
             ? caseBox(front, back, base, c.form, info, pair)
             : bag
-              ? pouch(front, back, base)
+              ? pouch(front, back)
               : disk(front, back, palettes[art.color].base)
         }
         const item = wrap(a, label)
         item.traverse((m) => {
-          if (m instanceof T.Mesh) {
+          if (m instanceof T.Mesh && m.parent?.name !== 'sleeve') {
             m.castShadow = true
             m.receiveShadow = true
           }
@@ -321,10 +300,10 @@ export function studio(el: HTMLCanvasElement) {
           twin.position.x = 2.32
           mesh.add(item, twin)
         } else mesh.add(item)
-        const ao = shade(isBox ? (pair ? 14 : 9) : 5.6, isBox ? 4.4 : 2.4, 0.5)
+        const ao = shade(isBox ? (pair ? 14 : 9) : bag ? 3.6 : 5.6, isBox ? 4.4 : 2.4, 0.5)
         ao.position.x = 0.41
         ao.position.z = -0.15
-        mesh.add(ao, shade(isBox ? 7.9 : bag ? 5.5 : 2.72, isBox ? 2.8 : 1.45, 0.76))
+        mesh.add(ao, shade(isBox ? 7.9 : bag ? 2.95 : 2.72, isBox ? 2.8 : 1.45, 0.76))
         if (!isBox && !bag) mesh.add(shade(1.65, 0.86, 0.93))
         if (pair && !isBox) {
           const contact = shade(3.2, 1.35, 0.88)
@@ -337,6 +316,7 @@ export function studio(el: HTMLCanvasElement) {
         products.set(id, product)
       }
       const group = product.mesh
+      if (bag) group.getObjectByName('sleeve')!.visible = view === 'inner' && displaySleeve
       group.visible = view === 'all' || view === id || (isBox && next === 'open')
       if (pair && !isBox) {
         group.children[0].position.x = next === 'open' || next === 'box' ? -2.32 : 0
@@ -352,7 +332,11 @@ export function studio(el: HTMLCanvasElement) {
         group.children[0].position.set(0, 0, 0)
       }
       if (view === 'all') {
-        group.position.set(pair ? (isBox ? 1.36 : -3.97) : isBox ? 1.3 : -1.9, 0, isBox ? -0.92 : 1.62)
+        group.position.set(
+          pair ? (isBox ? 1.36 : -3.97) : isBox ? (c.form === 'loose' ? 0.87 : 1.3) : bag ? -2.17 : -1.9,
+          0,
+          isBox ? -0.92 : 1.62,
+        )
         group.rotation.y = isBox ? (pair ? -0.22 : -0.36) : 0.32
       } else {
         group.position.set(0, 0, 0)
