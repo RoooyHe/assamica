@@ -19,7 +19,7 @@ export const palettes = [
   { name: '玄青黑', base: '#212d35', ink: '#f1dcbb', foil: '#c6a76e' },
 ]
 export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
-export const patterns = ['远山', '云海']
+export const patterns = ['远山', '云海', '涟漪', '竹影']
 export const edition = 'demo-v1'
 
 // Each row contains the price of one cake and one pouch for this sample batch.
@@ -202,11 +202,12 @@ export const configSchema = z
     inner: art,
     gift: art.nullable(),
     second: lotId.optional(),
+    secondArt: art.optional(),
     pair: z.boolean().optional(),
     quantity: z.number().int().min(10).max(500),
   })
   .strict()
-  .refine((c) => !c.second || !!c.pair)
+  .refine((c) => (!c.second && !c.secondArt) || !!c.pair)
   .refine((c) => !c.pair || (c.form === 'cake' && !!c.gift))
 export type Config = z.infer<typeof configSchema>
 export const contactSchema = z
@@ -244,7 +245,15 @@ export const purchaseSchema = z
 
 export function blankDesign() {
   const inner: Art = { color: 0, font: 0, pattern: 0, title: '云山藏韵', sign: '春茶纪念' }
-  return { inner, box: { ...inner, color: 1 }, boxed: true, pair: false, second: '' }
+  return {
+    inner,
+    box: { ...inner, color: 1 },
+    boxed: true,
+    pair: false,
+    second: '',
+    independent: false,
+    secondArt: undefined as Art | undefined,
+  }
 }
 export function initial(book: Catalog = defaultCatalog) {
   return {
@@ -266,7 +275,11 @@ export function active(d: Draft): Config {
     inner: d[form].inner,
     gift: d[form].boxed ? d[form].box : null,
     ...(pair
-      ? { pair: true, ...(d.cake.second && d.cake.second !== lot ? { second: d.cake.second } : {}) }
+      ? {
+          pair: true,
+          ...(d.cake.independent && d.cake.secondArt ? { secondArt: d.cake.secondArt } : {}),
+          ...(d.cake.second && d.cake.second !== lot ? { second: d.cake.second } : {}),
+        }
       : {}),
   }
 }
@@ -284,7 +297,8 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
     units = n * (c.pair ? 2 : 1)
   const price =
     n >= fees.threshold ? Math.max(1, Math.round((lot[c.form] * fees.percent) / 100)) : lot[c.form]
-  const foilCount = (c.inner.foil ? units : 0) + (c.gift?.foil ? n : 0)
+  const foilCount =
+    (c.inner.foil ? (c.secondArt ? n : units) : 0) + (c.secondArt?.foil ? n : 0) + (c.gift?.foil ? n : 0)
   const lines = [
     {
       name: second ? '第一饼 · ' + lot.origin : pack.name + ' · ' + lot.process,
@@ -306,7 +320,7 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
     { name: pack.pack + '印刷', unit: pack.fee, count: units },
     ...(c.gift ? [{ name: pack.gift, unit: c.pair ? fees.doubleGift : fees.gift, count: n }] : []),
     ...(foilCount ? [{ name: '标题烫金', unit: fees.foil, count: foilCount }] : []),
-    { name: '一次性制版', unit: fees.setup, count: c.gift ? 2 : 1 },
+    { name: '一次性制版', unit: fees.setup, count: c.secondArt ? 3 : c.gift ? 2 : 1 },
   ]
   const total = lines.reduce((sum, r) => sum + r.count * r.unit, 0)
   return { lot, second, pack, lines, total, edition, units }
@@ -353,11 +367,14 @@ export function letter(c: Config, contact: Contact, book: Catalog = defaultCatal
             ' · ' +
             second.id,
           '海拔 ' + second.altitude + '　树龄 ' + second.age,
-          '两款各 ' + c.quantity + ' 饼，共用棉纸，生产时另贴批次标签。',
+          '两款各 ' +
+            c.quantity +
+            (c.secondArt ? ' 饼，分别印制棉纸。' : ' 饼，共用棉纸，生产时另贴批次标签。'),
           '',
         ]
       : []),
-    pack.pack + '　' + describe(c.inner),
+    (c.secondArt ? '第一饼' : '') + pack.pack + '　' + describe(c.inner),
+    ...(c.secondArt ? ['第二饼棉纸　' + describe(c.secondArt)] : []),
     c.gift ? pack.gift + '　' + describe(c.gift) : '不配礼盒',
     '',
     ...lines.map((l) => l.name + '　' + money(l.unit) + ' × ' + l.count + ' = ' + money(l.count * l.unit)),

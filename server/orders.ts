@@ -25,6 +25,7 @@ export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cw
       state TEXT NOT NULL, memo TEXT NOT NULL, updated INTEGER NOT NULL,
       PRIMARY KEY(id,revision)
     );
+    CREATE TABLE IF NOT EXISTS extraProofs (id TEXT PRIMARY KEY REFERENCES orders(id),secondArt BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS proofs (
       id TEXT PRIMARY KEY REFERENCES orders(id), innerArt BLOB NOT NULL, boxArt BLOB
     );
@@ -74,7 +75,7 @@ export function place(db: DatabaseSync, input: unknown) {
     }
     const id = 'AS-' + randomUUID().slice(0, 8).toUpperCase() + '-' + randomUUID().slice(0, 4).toUpperCase()
     const state = mailEnabled() ? 'pending' : 'preview'
-    const proofs = renderProofs(config, estimate.lot)
+    const proofs = renderProofs(config, estimate.lot, estimate.second)
     const now = Date.now()
     db.prepare('INSERT INTO orders VALUES(?,?,?,?)').run(
       id,
@@ -83,6 +84,7 @@ export function place(db: DatabaseSync, input: unknown) {
       now,
     )
     db.prepare('INSERT INTO proofs VALUES(?,?,?)').run(id, proofs.inner, proofs.box)
+    if (proofs.second) db.prepare('INSERT INTO extraProofs VALUES(?,?)').run(id, proofs.second)
     db.prepare('INSERT INTO mail(id,recipient,body,status,updated) VALUES(?,?,?,?,?)').run(
       id,
       state === 'pending' ? process.env.FACTORY_EMAIL! : null,

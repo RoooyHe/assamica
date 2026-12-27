@@ -22,6 +22,54 @@ function dot(c: Pen, x: number, y: number, r: number, fill: string) {
   c.arc(x, y, r, 0, Math.PI * 2)
   c.fill()
 }
+function motif(c: Pen, h: number, dark: boolean, foil: string, pattern: number) {
+  const rand = random(483)
+  c.save()
+  c.strokeStyle = dark ? foil : '#456857'
+  if (pattern === 2) {
+    for (let i = 0; i < 75; i++) {
+      c.globalAlpha = 0.32 + Math.sin(i * 0.35) * 0.22
+      c.lineWidth = i % 8 === 0 ? 3 : 1.4
+      c.beginPath()
+      for (let x = 0; x <= 1200; x += 6) {
+        const y = h * 0.68 + i * 6 + 54 * Math.sin(x / 179 + i * 0.041) + 36 * Math.cos(x / 87 - i * 0.035)
+        c.lineTo(x, y)
+      }
+      c.stroke()
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      c.save()
+      c.translate(600, h)
+      c.scale(side, 1)
+      for (let k = 0; k < 4; k++) {
+        const x = 185 + k * 126
+        const y = -(0.24 + rand() * 0.37) * h
+        c.globalAlpha = 0.38 + k * 0.12
+        c.lineWidth = 3
+        c.beginPath()
+        c.moveTo(x - 98, 0)
+        c.quadraticCurveTo(x + 12, y * 0.45, x + 24, y)
+        c.stroke()
+        for (let i = 1; i < 8; i++) {
+          c.save()
+          c.translate(x - 98 + 120 * Math.sqrt(i / 8), (y * i) / 8)
+          c.rotate((i % 2 ? 1 : -1) * (0.68 + rand() * 0.82))
+          c.fillStyle = i % 4 === 0 ? foil : dark ? '#bbaf73' : '#526f57'
+          const length = 100 + rand() * 140
+          c.beginPath()
+          c.moveTo(0, 0)
+          c.quadraticCurveTo(-30, -length * 0.55, 14, -length)
+          c.quadraticCurveTo(14, -length * 0.45, 0, 0)
+          c.fill()
+          c.restore()
+        }
+      }
+      c.restore()
+    }
+  }
+  c.restore()
+}
 function peaks(c: Pen, h: number, dark: boolean, foil: string, pattern: number) {
   const rand = random(3729)
   c.save()
@@ -167,25 +215,28 @@ export function drawBackground(c: Pen, surface: Surface, a: Art, back = false) {
   if (!back) {
     c.save()
     c.scale(w / 1200, 1)
-    peaks(c, h, dark, foil, a.pattern)
+    if (a.pattern >= 2) motif(c, h, dark, foil, a.pattern)
+    else peaks(c, h, dark, foil, a.pattern)
     c.restore()
     c.save()
     c.translate(w / 2 - 600, 0)
-    dot(c, 823, h * (a.layout?.horizontal ? 0.286 : 0.354), 57, dark ? foil : '#b94c32')
+    if (a.pattern !== 3)
+      dot(c, 823, h * (a.layout?.horizontal ? 0.286 : 0.354), 57, dark ? foil : '#b94c32')
     c.strokeStyle = ink
     c.lineWidth = 3
     if (a.layout?.horizontal) c.translate(-45, -106)
-    for (const [x, y, s] of [
-      [286, 475, 16],
-      [330, 452, 12],
-      [263, 438, 9],
-    ]) {
-      c.beginPath()
-      c.moveTo(x - s, y - s * 0.48)
-      c.quadraticCurveTo(x - 5, y - s * 0.65, x, y + 3)
-      c.quadraticCurveTo(x + s * 0.6, y - s * 0.72, x + s, y - s * 0.5)
-      c.stroke()
-    }
+    if (a.pattern < 2)
+      for (const [x, y, s] of [
+        [286, 475, 16],
+        [330, 452, 12],
+        [263, 438, 9],
+      ]) {
+        c.beginPath()
+        c.moveTo(x - s, y - s * 0.48)
+        c.quadraticCurveTo(x - 5, y - s * 0.65, x, y + 3)
+        c.quadraticCurveTo(x + s * 0.6, y - s * 0.72, x + s, y - s * 0.5)
+        c.stroke()
+      }
     c.restore()
   }
   if (box) {

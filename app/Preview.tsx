@@ -13,7 +13,7 @@ import {
   PanelsTopLeft,
 } from 'lucide-react'
 import type { Config } from '../lib/catalog'
-import { forms, type Lot } from '../lib/catalog'
+import { printLot, forms, type Lot } from '../lib/catalog'
 import type { Pose, studio, View } from '../lib/scene'
 import { artwork } from '../lib/artwork'
 
@@ -22,9 +22,13 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 export default function Preview({
   config,
   lot,
+  second,
+  focusSecond,
   view,
   show,
 }: {
+  second?: Lot
+  focusSecond: boolean
   config: Config
   lot: Lot
   view: View
@@ -39,6 +43,13 @@ export default function Preview({
   const [full, expand] = useState(false)
   const pose = useRef(home),
     drag = useRef<{ x: number; y: number; start: Pose } | null>(null)
+  const [unwrapped, unwrap] = useState(false)
+  const [override, overrideSecond] = useState<boolean | null>(null)
+  useEffect(() => {
+    unwrap(false)
+    overrideSecond(null)
+  }, [view, focusSecond, config.form, config.pair, config.inner, config.secondArt, config.second])
+  const right = !!(config.secondArt || second) && (override ?? focusSecond)
   const pack = forms[config.form]
   const actual = failed ? 'flat' : view
   function move(next: Pose) {
@@ -90,12 +101,36 @@ export default function Preview({
     const timer = window.setTimeout(
       () => {
         if (actual === 'flat' && flat.current) {
-          const sheets = [artwork(config.form, config.inner, lot, config.form)]
-          if (config.gift) sheets.push(artwork(config.pair ? 'pair' : 'box', config.gift, lot, config.form))
+          const sheets = [
+            artwork(config.form, config.inner, config.secondArt ? lot : printLot(lot, config), config.form),
+          ]
+          if (config.secondArt) sheets.push(artwork('cake', config.secondArt, second ?? lot, 'cake'))
+          if (config.gift)
+            sheets.push(
+              artwork(config.pair ? 'pair' : 'box', config.gift, printLot(lot, config), config.form),
+            )
           flat.current.replaceChildren(...sheets)
         } else if (ready) {
           try {
-            engine.current?.update(config, lot, actual, pose.current, rev)
+            if (actual === 'inner' && config.form === 'cake') {
+              const solo: Config = {
+                ...config,
+                inner: right && config.secondArt ? config.secondArt : config.inner,
+                gift: null,
+                pair: false,
+                second: undefined,
+                secondArt: undefined,
+              }
+              engine.current?.update(
+                solo,
+                config.secondArt || unwrapped ? (right ? (second ?? lot) : lot) : printLot(lot, config),
+                actual,
+                pose.current,
+                rev,
+                undefined,
+                unwrapped,
+              )
+            } else engine.current?.update(config, lot, actual, pose.current, rev, second)
           } catch {
             fail(true)
           }
@@ -104,7 +139,7 @@ export default function Preview({
       actual === 'inner' || actual === 'box' ? 85 : 0,
     )
     return () => window.clearTimeout(timer)
-  }, [actual, ready, rev, config, lot])
+  }, [actual, ready, rev, config, lot, second, unwrapped, right])
   const choices: [View, string][] = [
     ...(config.gift ? [['all', '组合'] as [View, string]] : []),
     ['inner', pack.name],
@@ -203,6 +238,18 @@ export default function Preview({
       >
         {full ? <Shrink /> : <Scan />}
       </button>
+      {actual === 'inner' && config.form === 'cake' && (
+        <div className="cakeTools">
+          {(config.secondArt || (second && unwrapped)) && (
+            <button onClick={() => overrideSecond(!right)}>
+              {right ? '切换至第一饼' : '切换至第二饼'}
+            </button>
+          )}
+          <button aria-pressed={unwrapped} onClick={() => unwrap(!unwrapped)}>
+            {unwrapped ? '包回棉纸' : '查看裸饼'}
+          </button>
+        </div>
+      )}
       {config.gift && (actual === 'box' || actual === 'open' || actual === 'all') && (
         <button
           className="unbox"

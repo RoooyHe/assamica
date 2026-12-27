@@ -48,6 +48,59 @@ test('双饼装依照套数折扣，茶与棉纸按饼，烫金按印次，制�
   assert.equal(configSchema.safeParse({ ...c, form: 'loose' }).success, false)
   assert.equal(configSchema.safeParse({ ...c, gift: null }).success, false)
 })
+test('独立设计按三面制版，烫金单独计数，取消双饼不带出第二张稿', () => {
+  const d = initial()
+  Object.assign(d.cake, {
+    pair: true,
+    independent: true,
+    secondArt: { ...d.cake.inner, pattern: 3, foil: true, title: '竹露清和' },
+  })
+  const c = active(d)
+  assert.equal(quote(c).total, 584000)
+  assert.deepEqual(
+    quote(c).lines.map((l) => l.count),
+    [40, 40, 20, 20, 3],
+  )
+  assert(!configSchema.safeParse({ ...c, pair: false }).success)
+  d.cake.boxed = false
+  assert(!active(d).secondArt)
+  d.cake.boxed = true
+  d.cake.independent = false
+  assert.equal(quote(active(d)).total, 572000)
+})
+
+test('混装独立设计的三张校样与报价同步保存在采购单和邮件', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'assamica-duo-'))
+  const db = openStore(dir)
+  try {
+    const c = pairConfig()
+    c.second = defaultCatalog.lots[3].id
+    c.secondArt = { ...c.inner, title: '竹露清和', pattern: 3, color: 1 }
+    const input = {
+      config: c,
+      contact,
+      expectedFen: quote(c).total,
+      edition: defaultCatalog.edition,
+      key: randomUUID(),
+      confirmed: true,
+    }
+    assert.equal(place(db, { ...input, expectedFen: input.expectedFen - 8000 }).code, 409)
+    const id = String(place(db, input).id)
+    const order = detail(db, id)!
+    assert.equal(order.images.length, 3)
+    assert.equal(order.total, input.expectedFen)
+    assert.match(order.body, /第二饼棉纸.*竹露清和/)
+    assert(!order.body.includes('共用棉纸'))
+    const files = message(db, id).attachments
+    assert.equal(files.length, 3)
+    assert.match(files[2].filename, /second.jpg/)
+    assert(!files[2].content.equals(files[0].content))
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('限制图像像素和坐标，圆形纸面四角在安全区内', () => {
   const c = pairConfig()
   for (const logo of [

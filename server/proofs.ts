@@ -15,8 +15,8 @@ if (!GlobalFonts.has(face))
     face,
   )
 
-export function renderProofs(config: Config, lot: Lot) {
-  function sheet(kind: Surface, art: Art) {
+export function renderProofs(config: Config, lot: Lot, second?: Lot) {
+  function sheet(kind: Surface, art: Art, printedLot: Lot) {
     const { w, h } = size(kind)
     const canvas = createCanvas(w, h)
     const ctx = canvas.getContext('2d')
@@ -25,7 +25,7 @@ export function renderProofs(config: Config, lot: Lot) {
       ctx as unknown as CanvasRenderingContext2D,
       kind,
       art,
-      printLot(lot, config),
+      printedLot,
       config.form,
       false,
       mark as unknown as HTMLCanvasElement | undefined,
@@ -40,18 +40,21 @@ export function renderProofs(config: Config, lot: Lot) {
     return canvas.toBuffer('image/jpeg', 90)
   }
   return {
-    inner: sheet(config.form, config.inner),
-    box: config.gift ? sheet(config.pair ? 'pair' : 'box', config.gift) : null,
+    inner: sheet(config.form, config.inner, config.secondArt ? lot : printLot(lot, config)),
+    second: config.secondArt ? sheet('cake', config.secondArt, second ?? lot) : null,
+    box: config.gift ? sheet(config.pair ? 'pair' : 'box', config.gift, printLot(lot, config)) : null,
   }
 }
 export function message(db: DatabaseSync, id: string) {
   const row = db
-    .prepare('SELECT body,innerArt,boxArt FROM mail LEFT JOIN proofs USING(id) WHERE id=?')
+    .prepare(
+      'SELECT body,innerArt,boxArt,secondArt FROM mail LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE id=?',
+    )
     .get(id)!
-  const attachments = ['innerArt', 'boxArt'].flatMap((key, i) => {
+  const attachments = ['innerArt', 'boxArt', 'secondArt'].flatMap((key, i) => {
     const img = row[key]
     return img instanceof Uint8Array
-      ? [{ filename: id + (i ? '-box.jpg' : '-inner.jpg'), content: Buffer.from(img) }]
+      ? [{ filename: id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i], content: Buffer.from(img) }]
       : []
   })
   return {

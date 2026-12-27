@@ -227,11 +227,26 @@ export default function Orders({ token }: { token: string }) {
               <div>
                 <div className="proofs">
                   {order.images.map((url, i) => (
-                    <a href={url} key={i} download={order.id + (i ? '-box.jpg' : '-inner.jpg')}>
-                      <img alt={i ? '盒面校样' : '单品校样'} src={url} />
+                    <a
+                      href={url}
+                      key={i}
+                      download={order.id + ['-inner.jpg', '-box.jpg', '-second.jpg'][i]}
+                    >
+                      <img
+                        alt={
+                          [order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][
+                            i
+                          ]
+                        }
+                        src={url}
+                      />
                       <span>
                         <Download />
-                        {i ? '盒面校样' : '单品校样'}
+                        {
+                          [order.images.length === 3 ? '第一饼校样' : '单品校样', '盒面校样', '第二饼校样'][
+                            i
+                          ]
+                        }
                       </span>
                     </a>
                   ))}

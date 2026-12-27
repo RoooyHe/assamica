@@ -211,3 +211,72 @@
     font-size: 19px;
   }
 }
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.presets button {
+  display: grid;
+  justify-items: center;
+  background: #f6f4ef;
+  border-radius: 10px;
+  padding: 10px 3px 6px;
+  gap: 6px;
+  font-size: 13px;
+  color: #314a40;
+}
+.presets button[aria-pressed='true'],
+.presets button:hover {
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.presets canvas {
+  width: 85%;
+  filter: drop-shadow(0 3px 3px #35261530);
+}
+.presets.cake canvas {
+  border-radius: 50%;
+}
+.presets.loose canvas {
+  width: 59%;
+}
+.cakeTools {
+  position: absolute;
+  top: clamp(18px, 3vh, 38px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+}
+.cakeTools button {
+  border-radius: 23px;
+  white-space: nowrap;
+  background: #fffffff2;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--green);
+}
+.cakeTools button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.sheets.cake:has(canvas:nth-child(3)) {
+  gap: 2%;
+}
+.sheets.cake:has(canvas:nth-child(3)) canvas:not(:last-child) {
+  clip-path: circle(49%);
+  max-width: 25%;
+}
+.sheets.cake:has(canvas:nth-child(3)) canvas:last-child {
+  max-width: 46%;
+}
+@media (max-width: 860px) {
+  .cakeTools {
+    top: 9px;
+    left: 54%;
+  }
+  .cakeTools button {
+    font-size: 11px;
+    padding: 9px 8px;
+  }
+}

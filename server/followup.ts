@@ -31,10 +31,10 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
   if (!entry) return null
   const row = db
     .prepare(
-      `SELECT m.body,innerArt,boxArt,json_extract(o.snapshot,'$.estimate.edition') AS edition FROM orders o JOIN mail m USING(id) LEFT JOIN proofs USING(id) WHERE o.id=?`,
+      `SELECT m.body,innerArt,boxArt,secondArt,json_extract(o.snapshot,'$.estimate.edition') AS edition FROM orders o JOIN mail m USING(id) LEFT JOIN proofs USING(id) LEFT JOIN extraProofs USING(id) WHERE o.id=?`,
     )
     .get(id)!
-  const images = [row.innerArt, row.boxArt].flatMap((img) =>
+  const images = [row.innerArt, row.boxArt, row.secondArt].flatMap((img) =>
     img instanceof Uint8Array ? ['data:image/jpeg;base64,' + Buffer.from(img).toString('base64')] : [],
   )
   const history = db

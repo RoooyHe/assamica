@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { teaMaterial } from './tea'
 import { caseBox } from './giftBox'
 import { printed, softboxes } from './finishes'
 import { artwork, type Surface } from './artwork'
-import { palettes, type Lot, type Art, type Config } from './catalog'
+import { printLot, palettes, type Lot, type Art, type Config } from './catalog'
 
 export type View = 'all' | 'inner' | 'box' | 'flat' | 'open'
 export type Pose = { yaw: number; zoom: number; pitch: number }
@@ -42,7 +43,7 @@ function shade(w: number, h: number, strength: number) {
   return mesh
 }
 // A continuous spun profile including the front, rolled rim and folded back.
-function disk(front: T.Material, back: T.Texture, color: string) {
+function disk(front: T.Material, back: T.Texture | null, color: string) {
   const profile = [
     ...Array.from({ length: 26 }, (_, i) => [i * 0.036, 0.093 - i * 0.0004]),
     [0.93, 0.077],
@@ -63,14 +64,18 @@ function disk(front: T.Material, back: T.Texture, color: string) {
   profile.forEach(([r, z], j) => {
     for (let i = 0; i <= count; i++) {
       const t = (i * Math.PI * 2) / count
-      const seam =
-        (Math.sin(78 * t + 3 * r) + Math.sin(137 * t + 9 * r) * 0.55 + Math.cos(37 * t - 8 * r)) *
-        0.0036 *
-        r ** (z > 0 ? 9 : 2)
+      const seam = back
+        ? (Math.sin(78 * t + 3 * r) + Math.sin(137 * t + 9 * r) * 0.55 + Math.cos(37 * t - 8 * r)) *
+          0.0036 *
+          r ** (z > 0 ? 9 : 2)
+        : (0.006 * Math.sin(71 * t + 23 * r) +
+            0.005 * Math.cos(135 * t - 17 * r) +
+            0.004 * Math.cos(46 * t)) *
+          r
       const rad = r + seam,
         x = Math.cos(t) * rad,
         y = Math.sin(t) * rad
-      p.push(x, y, z + seam)
+      p.push(x, y, z + seam + (!back && z < 0 ? 0.079 * Math.exp(-r * r * 32) : 0))
       uv.push(0.5 + x * (z < 0 ? -0.48 : 0.48), 0.5 + y * 0.48)
       if (i < count && j < profile.length - 1) {
         const a = j * (count + 1) + i,
@@ -87,11 +92,16 @@ function disk(front: T.Material, back: T.Texture, color: string) {
   geom.addGroup(0, cut, 0)
   geom.addGroup(cut, 6 * count, 2)
   geom.addGroup(cut + 6 * count, ix.length - cut - 6 * count, 1)
-  const obj = new T.Mesh(geom, [
-    front,
-    new T.MeshStandardMaterial({ map: back, roughness: 0.87 }),
-    new T.MeshStandardMaterial({ color, roughness: 0.95 }),
-  ])
+  const obj = new T.Mesh(
+    geom,
+    back
+      ? [
+          front,
+          new T.MeshStandardMaterial({ map: back, roughness: 0.87 }),
+          new T.MeshStandardMaterial({ color, roughness: 0.95 }),
+        ]
+      : front,
+  )
   obj.scale.setScalar(2.21)
   obj.position.y = 2.22
   return obj
@@ -248,14 +258,31 @@ export function studio(el: HTMLCanvasElement) {
       frame = requestAnimationFrame(tick)
     }
   }
-  function update(c: Config, lot: Lot, next: View, position: Pose, revision: number) {
+  function update(
+    c: Config,
+    lot: Lot,
+    next: View,
+    position: Pose,
+    revision: number,
+    second?: Lot,
+    raw = false,
+  ) {
     pair = !!c.pair
     view = next
     pose = position
     animate(next === 'open')
     function mount(id: string, kind: Surface, a: Art | null) {
       let product = products.get(id)
-      const key = JSON.stringify([kind, a, lot, c.form, revision, pair])
+      const label = id === 'box' || !c.secondArt ? printLot(lot, c) : lot
+      const key = JSON.stringify([
+        kind,
+        a,
+        label,
+        c.form,
+        revision,
+        pair,
+        id === 'inner' ? [c.secondArt, second, raw] : null,
+      ])
       if (product && key !== product.key) {
         free(product.mesh)
         root.remove(product.mesh)
@@ -268,13 +295,17 @@ export function studio(el: HTMLCanvasElement) {
       if (!product) {
         const mesh = new T.Group(),
           base = palettes[a.color].base
-        const front = printed(paint(artwork(kind, a, lot, c.form)), kind, a, env),
-          back = paint(artwork(kind, a, lot, c.form, true))
-        const item = isBox
-          ? caseBox(front, back, base, c.form, lot, pair)
-          : bag
-            ? pouch(front, back, base)
-            : disk(front, back, base)
+        function wrap(art: Art, info: Lot) {
+          if (raw && kind === 'cake') return disk(teaMaterial(info.process === '熟茶'), null, base)
+          const front = printed(paint(artwork(kind, art, info, c.form)), kind, art, env)
+          const back = paint(artwork(kind, art, info, c.form, true))
+          return isBox
+            ? caseBox(front, back, base, c.form, info, pair)
+            : bag
+              ? pouch(front, back, base)
+              : disk(front, back, palettes[art.color].base)
+        }
+        const item = wrap(a, label)
         item.traverse((m) => {
           if (m instanceof T.Mesh) {
             m.castShadow = true
@@ -283,7 +314,9 @@ export function studio(el: HTMLCanvasElement) {
         })
         mesh.userData.bag = bag
         if (pair && !isBox) {
-          const twin = item.clone()
+          const twin = c.secondArt ? wrap(c.secondArt, second ?? lot) : item.clone()
+          twin.castShadow = true
+          twin.receiveShadow = true
           twin.name = 'second'
           twin.position.x = 2.32
           mesh.add(item, twin)

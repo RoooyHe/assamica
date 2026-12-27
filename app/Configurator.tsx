@@ -41,6 +41,7 @@ import {
   quote,
 } from '../lib/catalog'
 import type { View } from '../lib/scene'
+import Templates from './Templates'
 import Preview from './Preview'
 import ArtEditor from './ArtEditor'
 import type { Surface } from '../lib/placement'
@@ -165,6 +166,7 @@ function Editor({
 }) {
   return (
     <>
+      <Templates art={art} surface={surface} lot={lot} form={form} change={change} />
       <ArtEditor art={art} change={change} surface={surface} lot={lot} form={form} />
       <div className="field">
         包装配色
@@ -228,6 +230,8 @@ function Editor({
   )
 }
 export default function Configurator({ live, catalog }: { live: boolean; catalog: Catalog }) {
+  const [editingSecond, editSecond] = useState(false)
+  const [makingPdf, makePdf] = useState(false)
   const [book, setBook] = useState(catalog)
   const [latest, setLatest] = useState<Catalog | null>(null)
   const { lots, fees } = book
@@ -279,6 +283,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           box: c.gift || d[c.form].box,
           pair: !!c.pair,
           second: c.second || '',
+          independent: !!c.secondArt,
+          secondArt: c.secondArt,
         })
         setDraft(d)
         setAmount(String(c.quantity))
@@ -299,7 +305,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         body: JSON.stringify(config),
       })
       if (!res.ok) throw Error()
-      const url = location.origin + (process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#plan=' + (await res.json()).id
+      const url =
+        location.origin + (process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#plan=' + (await res.json()).id
       setLink(url)
     } catch {
       report('分享失败，请稍后再试。')
@@ -334,7 +341,9 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     if (!modal) dialog.current?.close()
   }, [modal])
   async function refresh() {
-    const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog', { cache: 'no-store' })
+    const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog', {
+      cache: 'no-store',
+    })
     if (!response.ok) return
     const next: Catalog = await response.json()
     if (next.edition !== book.edition) setLatest(next)
@@ -352,10 +361,10 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       return
     }
     const match = latest.lots.find((l) => l.id === draft.lot)
-    if (!match || (config.second && !latest.lots.some((l) => l.id === config.second))) {
+    if (!match || (draft.cake.second && !latest.lots.some((l) => l.id === draft.cake.second))) {
       setDraft({ ...draft, cake: { ...draft.cake, second: '' }, lot: match?.id ?? latest.lots[0].id })
       setStep(0)
-      tell('原批次已下架，已展示首个在售批次，请重新选茶。包装设计已保留。')
+      tell('所选批次已下架，请重新核对茶品。包装设计已保留。')
     } else {
       const revised = quote(config, latest).total
       tell('目录已更新。原预估 ' + money(total) + '，当前 ' + money(revised) + '，请重新核对茶品和费用。')
@@ -396,9 +405,33 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       tell('采购数量需为 10 到 500 之间的整数。')
       return
     }
+    editSecond(false)
     if (i === 3 && !configSchema.safeParse(config).success) {
-      const badInner = !configSchema.safeParse({ ...config, gift: null, pair: false, second: undefined })
-        .success
+      const badInner = !configSchema.safeParse({
+        ...config,
+        gift: null,
+        pair: false,
+        second: undefined,
+        secondArt: undefined,
+      }).success
+      if (
+        !badInner &&
+        config.secondArt &&
+        !configSchema.safeParse({
+          ...config,
+          inner: config.secondArt,
+          secondArt: undefined,
+          gift: null,
+          pair: false,
+          second: undefined,
+        }).success
+      ) {
+        editSecond(true)
+        setStep(2)
+        show('inner')
+        tell('请检查第二饼标题和落款。')
+        return
+      }
       setStep(badInner ? 1 : 2)
       show(badInner ? 'inner' : 'box')
       tell('请检查标题和落款。标题不能为空，暂不支持特殊符号。')
@@ -522,7 +555,14 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
         </button>
       </header>
       <div className="workspace">
-        <Preview lot={printLot(lot, config)} config={config} view={view} show={show} />
+        <Preview
+          lot={lot}
+          second={second}
+          focusSecond={!!config.secondArt && step === 2 && editingSecond}
+          config={config}
+          view={view}
+          show={show}
+        />
         <div className="panel" ref={panel}>
           <div className="content">
             <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
@@ -607,7 +647,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                 fee={fees.foil}
                 art={inner}
                 form={form}
-                lot={printLot(lot, config)}
+                lot={config.secondArt ? lot : printLot(lot, config)}
                 surface={form}
                 change={(p) => {
                   design({ inner: { ...inner, ...p } })
@@ -627,6 +667,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                     ]}
                     selected={config.pair ? 2 : gift ? 1 : 0}
                     onPick={(i) => {
+                      editSecond(false)
                       design({ boxed: !!i, pair: i === 2 })
                       show(i === 2 ? 'open' : i ? 'box' : 'inner')
                     }}
@@ -657,15 +698,54 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                     </label>
                     {second && (
                       <small>
-                        {second.altitude} · 树龄 {second.age} · 混装需分贴批次标签
+                        {second.altitude} · 树龄 {second.age} ·{' '}
+                        {config.secondArt ? '分别印制棉纸' : '混装需分贴批次标签'}
                       </small>
                     )}
                     <p className="muted">
-                      每盒 2 饼，共用棉纸设计。{quantity} 套共 {units} 饼，折扣按套数计算。
+                      每盒 2 饼。{quantity} 套共 {units} 饼，折扣按套数计算。
                     </p>
+                    <Choices
+                      items={['共用棉纸', '独立设计 +' + money(fees.setup)]}
+                      selected={config.secondArt ? 1 : 0}
+                      onPick={(i) => {
+                        design({
+                          independent: !!i,
+                          secondArt: current.secondArt ?? (i ? { ...inner } : undefined),
+                        })
+                        editSecond(!!i)
+                        show(i ? 'inner' : 'open')
+                      }}
+                    />
+                    {config.secondArt && (
+                      <>
+                        <p className="muted">第一饼在「单品包装」编辑。独立设计按两面棉纸计制版费。</p>
+                        <Choices
+                          items={['第二饼棉纸', '礼盒封面']}
+                          selected={editingSecond ? 0 : 1}
+                          onPick={(i) => {
+                            editSecond(!i)
+                            show(i ? 'box' : 'inner')
+                          }}
+                        />
+                      </>
+                    )}
                   </div>
                 )}
-                {gift ? (
+                {config.secondArt && editingSecond ? (
+                  <Editor
+                    key="second"
+                    fee={fees.foil}
+                    art={config.secondArt}
+                    form="cake"
+                    surface="cake"
+                    lot={second ?? lot}
+                    change={(p) => {
+                      design({ secondArt: { ...config.secondArt!, ...p } })
+                      show('inner')
+                    }}
+                  />
+                ) : gift ? (
                   <>
                     <button
                       className="copy"
@@ -707,7 +787,14 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                         <br />
                       </>
                     )}
+                    {config.secondArt ? '第一饼' : ''}
                     {pack.pack}　{describe(inner)}
+                    {config.secondArt && (
+                      <>
+                        <br />
+                        第二饼棉纸　{describe(config.secondArt)}
+                      </>
+                    )}
                   </p>
                   <p>
                     {gift ? pack.gift : '礼盒'}　{gift ? describe(gift) : '无'}
@@ -716,6 +803,33 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
                     {config.pair ? '每盒 2 饼 · ' : ''}共 {units} {pack.unit}，净重 {units * pack.grams} g
                   </p>
                 </section>
+                <button
+                  className="artLaunch"
+                  disabled={makingPdf || !!latest || !correct}
+                  onClick={async () => {
+                    makePdf(true)
+                    try {
+                      const res = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/catalog', {
+                        cache: 'no-store',
+                      })
+                      if (!res.ok) throw Error()
+                      const latestBook: Catalog = await res.json()
+                      if (latestBook.edition !== book.edition) {
+                        setLatest(latestBook)
+                        return
+                      }
+                      await (
+                        await import('../lib/estimatePdf')
+                      ).downloadEstimate(configSchema.parse(config), latestBook)
+                    } catch {
+                      tell('报价单生成失败，请检查网络后重试。')
+                    } finally {
+                      makePdf(false)
+                    }
+                  }}
+                >
+                  {makingPdf ? '正在生成…' : '下载 PDF 报价单'}
+                </button>
                 {quantityPicker}
                 {field('联系人', 'name', '请填写姓名', 40)}
                 {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
