@@ -7,7 +7,33 @@ import { randomUUID } from 'node:crypto'
 import { active, configSchema, edition, initial, quote, letter } from '../lib/catalog.ts'
 import { purchaseEmail } from '../server/purchaseEmail.ts'
 import { openStore, place } from '../server/orders.ts'
-import { draftMail, message } from '../server/proofs.ts'
+import { draftMail, message, renderProofs } from '../server/proofs.ts'
+
+test('旧方案落款沿用宋体，独立字体随配置保存并应用到校样与采购邮件', () => {
+  const config = active(initial())
+  config.gift = null
+  const estimate = quote(config)
+  const proof = () => renderProofs(config, estimate.lot).inner
+  const legacy = proof()
+  config.inner.signFont = 1
+  assert.ok(legacy.equals(proof()))
+  config.inner.layout = { signHorizontal: false }
+  assert.ok(legacy.equals(proof()))
+  config.inner.signFont = 0
+  const vertical = proof()
+  assert.ok(!legacy.equals(vertical))
+  config.inner.layout.signHorizontal = true
+  assert.ok(!vertical.equals(proof()))
+  const saved = configSchema.parse(JSON.parse(JSON.stringify(config)))
+  assert.equal(saved.inner.signFont, 0)
+  assert.equal(saved.inner.layout?.signHorizontal, true)
+  const contact = { name: '测试', address: 'buyer@example.org', date: '', note: '' }
+  assert.match(letter(saved, contact), /落款毛笔楷书横排/)
+  assert.match(
+    purchaseEmail('AS-00000000-0000', { request: { config: saved, contact }, estimate }, 1),
+    /落款毛笔楷书/,
+  )
+})
 
 test('采购邮件分列展示金额，原样保留客户文字和换行，隐藏空落款', () => {
   const config = active({ ...initial(), form: 'loose' })
@@ -21,11 +47,7 @@ test('采购邮件分列展示金额，原样保留客户文字和换行，隐�
     date: '2027-03-10',
     note: '先打样\r\n<特别说明>',
   }
-  const html = purchaseEmail(
-    'AS-00000000-0000',
-    { request: { config, contact }, estimate: quote(config) },
-    1,
-  )
+  const html = purchaseEmail('AS-00000000-0000', { request: { config, contact }, estimate: quote(config) }, 1)
   for (const part of [
     '添茶',
     '茶 &amp; 叶',
@@ -65,6 +87,7 @@ test('拒绝无效配置、额外字段和未登记批次', () => {
     { total: 0 },
     { recipient: 'other@example.org' },
     { inner: { ...c.inner, title: ' ' } },
+    { inner: { ...c.inner, signFont: 3 } },
   ]) {
     assert.equal(configSchema.safeParse({ ...c, ...change }).success, false)
   }

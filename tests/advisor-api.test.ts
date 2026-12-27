@@ -31,11 +31,12 @@ test('模型只接收允许的上下文，拒绝非法请求和带有额外动�
     process.env = env
     rmSync(dir, { recursive: true, force: true })
   })
-  let result = { quantity: 200 }
+  let result: Record<string, unknown> = { quantity: 200 }
   const mock = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     assert.equal(url, 'http://localhost/mock')
     const body = JSON.parse(String(init.body))
     assert.equal(body.model, 'test')
+    assert.match(body.messages[0].content, /dScale/)
     assert.equal(JSON.parse(body.messages[1].content).message, '来两百份')
     return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] })
   })
@@ -44,6 +45,16 @@ test('模型只接收允许的上下文，拒绝非法请求和带有额外动�
   assert.equal(mock.mock.callCount(), 0)
   assert.deepEqual(await (await POST(req())).json(), { quantity: 200 })
   result = { ...result, ...{ confirmed: true } }
+  assert.equal((await POST(req())).status, 502)
+  result = {
+    layout: { horizontal: true, signHorizontal: false, title: { dScale: 10, dy: -5 } },
+    surface: 'box',
+    signFont: '毛笔楷书',
+  }
+  assert.deepEqual(await (await POST(req())).json(), result)
+  result = { signFont: '未知字体' }
+  assert.equal((await POST(req())).status, 502)
+  result = { layout: { logo: { scale: 200 } } }
   assert.equal((await POST(req())).status, 502)
   delete process.env.ASSAMICA_AI_MODEL
   assert.equal((await POST(req())).status, 503)

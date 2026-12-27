@@ -35,6 +35,15 @@ function factory(): Supply {
   }
 }
 const start = '2028-02-20'
+test('D12 约定看样日在打样完成之后，生产需等到看样再安排', () => {
+  const s = factory()
+  const demand = { config: compact(active(initial())), date: '2028-03-02', sample: true, edition: s.edition }
+  const normal = evaluate(book, s, demand, start)
+  const delayed = evaluate(book, s, { ...demand, reviewDate: '2028-02-28' }, start)
+  assert.equal(delayed.stages.find((v) => v.name === '等待约定看样')?.days, 5)
+  assert.equal(delayed.days, normal.days! + 5)
+  assert.ok(delayed.late > 0)
+})
 test('自然日跨闰日，交期当天可到，打样、批量生产和烫金分别计时', () => {
   const s = factory(),
     d = initial()
