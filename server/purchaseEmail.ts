@@ -1,8 +1,12 @@
 import { brandName } from '../lib/brand.ts'
+import { enterpriseSheet } from '../lib/catalog.ts'
 import {
   printOptions,
   boxContents,
   purchaseUnit,
+  lotRegion,
+  lotVillage,
+  lotSpecies,
   money,
   type Art,
   type Config,
@@ -12,6 +16,7 @@ import {
 } from '../lib/catalog.ts'
 
 type Order = {
+  sheet?: import('../lib/catalog.ts').Sheet
   deliveryText?: string
   request: { config: Config; contact: Contact }
   estimate: ReturnType<typeof quote>
@@ -85,8 +90,8 @@ function packaging(label: string, art: Art, note = '') {
 function tea(label: string, lot: Lot) {
   return [
     label,
-    `${lot.origin} · ${lot.year} 年原料 · ${lot.process} · ${lot.id}`,
-    `海拔 ${lot.altitude}　树龄 ${lot.age}`,
+    `${lot.origin} · ${lotRegion(lot)} · ${lotVillage(lot)} · ${lot.year} 年原料 · ${lot.process} · ${lot.id}`,
+    `${lotSpecies(lot)}　海拔 ${lot.altitude}　树龄 ${lot.age}`,
   ]
 }
 
@@ -97,6 +102,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     estimate,
   } = order
   const { lot, second, pack, units, total } = estimate
+  const research = contact.inquiry?.mode === '开发新茶款'
   const details = [
     tea(second ? '第一饼' : '茶品', lot),
     ...(second ? [tea('第二饼', second)] : []),
@@ -116,7 +122,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
   const summary = [
     ['采购数量', c.quantity + ' ' + purchaseUnit(c)],
     ['期望交期', contact.date || '待商定'],
-    ['预估合计', money(total)],
+    ['预估合计', research ? '待询价' : money(total)],
   ]
   const contacts = [
     ['采购人', contact.name],
@@ -141,7 +147,7 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     <td style="font:700 18px/22px 'Songti SC',SimSun,serif;letter-spacing:3px;color:#e5c995">${brandName}</td>
     <td align="right" style="font:13px/22px ${font};color:#deebe3">${text(id)}</td>
   </tr></table>
-  <h1 style="margin:16px 0 0;color:#ffffff;font:700 24px/32px ${font}">普洱茶定制采购单</h1>
+  <h1 style="margin:16px 0 0;color:#ffffff;font:700 24px/32px ${font}">普洱茶企业询价单</h1>
   <p style="margin:6px 0 0;color:#deebe3;font:14px/22px ${font}">请核对供量、文案、工艺、交期及报价，确认后生产。</p>
 </td></tr>
 <tr><td class="mail-pad" bgcolor="#f6f4ed" style="padding:16px 30px">
@@ -153,8 +159,14 @@ export function purchaseEmail(id: string, order: Order, attachments: number) {
     )
     .join('')}</tr></table>
 </td></tr>
-<tr><td class="mail-pad" align="left" style="padding:24px 30px 0">${heading('茶品与包装')}${fields(details)}</td></tr>
-<tr><td class="mail-pad" align="left" style="padding:20px 30px 0">${heading('费用明细')}${amounts(estimate)}</td></tr>
+${(order.sheet ?? enterpriseSheet(c, contact, estimate))
+  .map(
+    (section) =>
+      `<tr><td class="mail-pad" align="left" style="padding:20px 30px 0">${heading(section.title)}${fields(section.rows)}</td></tr>`,
+  )
+  .join('')}
+<tr><td class="mail-pad" align="left" style="padding:24px 30px 0">${heading('包装明细')}${fields(details)}</td></tr>
+${research ? '' : `<tr><td class="mail-pad" align="left" style="padding:20px 30px 0">${heading('费用明细')}${amounts(estimate)}</td></tr>`}
 <tr><td class="mail-pad" align="left" style="padding:24px 30px">${heading('采购人信息')}${fields(contacts)}</td></tr>
 ${attachments ? `<tr><td class="mail-pad" align="left" bgcolor="#f6f4ed" style="${bodyStyle};padding:14px 30px;color:${muted};font-size:13px"><b>包装校样 · ${attachments} 份附件</b>　请在印刷前核对文字、图案和折边。</td></tr>` : ''}
 </table>

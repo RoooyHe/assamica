@@ -10,6 +10,20 @@ export function initCatalog(db: DatabaseSync) {
 export function current(db: DatabaseSync): Catalog {
   const row = db.prepare('SELECT snapshot FROM catalogs ORDER BY revision DESC LIMIT 1').get()!
   const book: Catalog = JSON.parse(String(row.snapshot))
+  // Older catalogs predate the region / village / species fields. Backfill
+  // the sample batches by ID so existing orders keep their original snapshot.
+  book.lots = book.lots.map((lot) => {
+    const sample = defaultCatalog.lots.find((item) => item.id === lot.id)
+    return sample
+      ? {
+          ...lot,
+          region: lot.region ?? sample.region,
+          village: lot.village ?? sample.village,
+          species: lot.species ?? sample.species,
+          marketFactor: lot.marketFactor ?? sample.marketFactor,
+        }
+      : lot
+  })
   // Preserve existing price books created before the twin box was introduced.
   book.fees.doubleGift ??= defaultCatalog.fees.doubleGift
   book.fees.linen ??= defaultCatalog.fees.linen
@@ -19,7 +33,8 @@ export function current(db: DatabaseSync): Catalog {
 }
 export function publish(db: DatabaseSync, input: unknown) {
   const parsed = catalogSchema.safeParse(input)
-  if (!parsed.success) return { code: 422, error: '请检查价格、区间和批次编号，避免重复的在售规格。' }
+  if (!parsed.success)
+    return { code: 422, error: '请检查产品资料、出处、价格和批次编号，避免重复的在售规格。' }
   db.exec('BEGIN IMMEDIATE')
   try {
     const old = current(db)

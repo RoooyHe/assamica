@@ -20,6 +20,7 @@ import {
   CalendarDays,
   Mountain,
   TreePine,
+  Sprout,
 } from 'lucide-react'
 import {
   type Art,
@@ -30,6 +31,7 @@ import {
   active,
   boxContents,
   defaultSachet,
+  defaultSignFont,
   maxPerBox,
   purchaseUnit,
   sachetWeights,
@@ -37,6 +39,7 @@ import {
   printLot,
   configSchema,
   contactSchema,
+  enterpriseSheet,
   describe,
   fonts,
   forms,
@@ -47,6 +50,9 @@ import {
   palettes,
   patterns,
   quote,
+  lotRegion,
+  lotVillage,
+  lotSpecies,
 } from '../lib/catalog'
 import type { View } from '../lib/scene'
 import { Button } from './ui/button'
@@ -58,14 +64,18 @@ import Templates from './Templates'
 import Preview from './Preview'
 import Customer from './Customer'
 import Advisor, { AdvisorButton } from './Advisor'
-import { notes, type Selection } from '../lib/advisor'
+import { syncInquiry, type Needs, type Selection } from '../lib/advisor'
+import { inquiryIssue, specQuestion, timingIssue } from '../lib/inquiry'
+import InquirySheet from './InquirySheet'
+import InquiryFields from './InquiryFields'
+import ProductInfo from './ProductInfo'
 import DeliveryCheck, { useDelivery } from './Delivery'
 import { adjust, deliverySummary } from '../lib/supply'
 import PlanCode from './PlanCode'
 import type { Ticket } from '../lib/customer'
 import './customer.css'
 import ArtEditor from './ArtEditor'
-import type { Surface } from '../lib/placement'
+import { orientSign, orientTitle, type Surface } from '../lib/placement'
 import './editor.css'
 
 const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
@@ -231,12 +241,34 @@ function Editor({
               <small>{art.sign.length}/8</small>
             </div>
           </label>
-          <Select
-            label="标题字体"
-            values={fonts}
-            value={fonts[art.font]}
-            onChange={(v) => change({ font: fonts.indexOf(v) })}
-          />
+          <div className="two">
+            <Select
+              label="标题字体"
+              values={fonts}
+              value={fonts[art.font]}
+              onChange={(v) => change({ font: fonts.indexOf(v) })}
+            />
+            <Select
+              label="落款字体"
+              values={fonts}
+              value={fonts[art.signFont ?? defaultSignFont]}
+              onChange={(v) => change({ signFont: fonts.indexOf(v) })}
+            />
+          </div>
+          <div className="two">
+            <Select
+              label="标题方向"
+              values={['竖排', '横排']}
+              value={art.layout?.horizontal ? '横排' : '竖排'}
+              onChange={(v) => change({ layout: orientTitle(surface, art, v === '横排').layout })}
+            />
+            <Select
+              label="落款方向"
+              values={['竖排', '横排']}
+              value={art.layout?.signHorizontal ? '横排' : '竖排'}
+              onChange={(v) => change({ layout: orientSign(surface, art, v === '横排').layout })}
+            />
+          </div>
           <p className="muted">可用中文、字母、数字、空格和间隔号「·」。</p>
         </Section>
         <Section
@@ -315,7 +347,6 @@ export default function Configurator({
   const [latest, setLatest] = useState<Catalog | null>(null)
   const { lots, fees } = book
   const processes = [...new Set(lots.map((l) => l.process))]
-  const origins = [...new Set(lots.map((l) => l.origin))]
   const years = [...new Set(lots.map((l) => l.year))].sort((a, b) => a - b)
   const [draft, setDraft] = useState(() => selection?.draft ?? initial(catalog)),
     [step, setStep] = useState(0),
@@ -401,18 +432,23 @@ export default function Configurator({
     }
   }
   const correct = Number.isInteger(+amount) && +amount >= 10 && +amount <= 500
-  const delivery = useDelivery(config, contact, edition, correct && !latest)
+  const pending = specQuestion(config, contact.inquiry)
+  const issue = inquiryIssue(config, contact)
+  const research = contact.inquiry?.mode === '开发新茶款'
+  const hold = !!pending || research || !!timingIssue(contact)
+  const delivery = useDelivery(config, contact, edition, correct && !latest && !hold)
   const summary = (
     <div className="orderContents">
       {(second ? [lot, second] : [lot]).map((batch, i) => (
         <div key={batch.id}>
           <b>
             {second ? (i ? '第二饼 · ' : '第一饼 · ') : ''}
-            {batch.origin} · {batch.year} 年{batch.process}
+            {lotRegion(batch)} · {lotVillage(batch)} · {batch.year} 年{batch.process}
           </b>
           <p>
-            {batch.id} · 海拔 {batch.altitude} · 树龄 {batch.age}
+            {batch.id} · {lotSpecies(batch)} · 海拔 {batch.altitude} · 树龄 {batch.age}
           </p>
+          <ProductInfo lot={batch} />
         </div>
       ))}
       <div>
@@ -420,8 +456,15 @@ export default function Configurator({
           {pack.name} · {pack.grams} g / {pack.unit}
         </b>
         <p>
-          {boxContents(config) && boxContents(config) + ' · '}共 {units} {pack.unit}，净重{' '}
-          {units * pack.grams} g
+          {pending
+            ? '预览规格 · 净茶需求待核算'
+            : [
+                boxContents(config),
+                '共 ' + units + ' ' + pack.unit,
+                '净茶 ' + (units * pack.grams) / 1000 + ' 公斤',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
         </p>
         {second && (
           <p>
@@ -518,7 +561,35 @@ export default function Configurator({
       </button>
     </div>
   )
+  function updateNeeds(patch: Needs) {
+    const previous = guideNeeds ?? {}
+    const confirmed = contact.inquiry ?? { quantity, form, ...config.sachet }
+    const next = { ...previous, ...confirmed, sample: contact.sample, ...patch }
+    if (!next.sample) {
+      delete next.sampleKind
+      delete next.reviewDate
+    }
+    if (next.mode !== '开发新茶款') delete next.flavor
+    setGuideNeeds(next)
+    setContact(syncInquiry(contact, previous, next))
+    tell('')
+  }
+  function manualSelection(patch: Needs) {
+    if (contact.inquiry) updateNeeds(patch)
+    else setGuideNeeds({ ...guideNeeds, ...patch })
+  }
   function change(part: Partial<Draft>) {
+    const patch: Needs = {}
+    if (part.quantity) patch.quantity = part.quantity
+    if (part.form) {
+      patch.form = part.form
+      if (part.form !== form) Object.assign(patch, { perBox: undefined, grams: undefined })
+    }
+    if (part.lot) {
+      const batch = lots.find((l) => l.id === part.lot)
+      if (batch) Object.assign(patch, { origin: batch.origin, process: batch.process, year: batch.year })
+    }
+    if (Object.keys(patch).length) manualSelection(patch)
     setDraft({ ...draft, ...part })
     tell('')
   }
@@ -526,6 +597,7 @@ export default function Configurator({
     change({ [form]: { ...current, ...part } })
   }
   function setSachet(part: Partial<Sachet>) {
+    manualSelection({ form: 'loose', ...part })
     change({ loose: { ...draft.loose, sachet: { ...(sachet ?? defaultSachet), ...part } } })
     if (gift) show('open')
   }
@@ -551,20 +623,38 @@ export default function Configurator({
         )}
       </div>
       <p className="muted" aria-live="polite">
-        {gift
-          ? `每盒净重 ${pack.grams * (sachet?.perBox ?? 1)} g · ${quantity} 盒共 ${units} ${pack.unit}`
-          : '不配礼盒，按单包采购'}
-        {' · '}总净重 {units * pack.grams} g
+        {pending
+          ? '预览规格 · 净茶需求待核算'
+          : gift
+            ? `每盒净重 ${pack.grams * (sachet?.perBox ?? 1)} g · ${quantity} 盒共 ${units} ${pack.unit}`
+            : '不配礼盒，按单包采购'}
+        {!pending && ' · 总净重 ' + units * pack.grams + ' g'}
       </p>
     </div>
   )
-  function updateLot(key: 'process' | 'origin' | 'year' | 'age' | 'altitude', value: string) {
-    const keys = ['process', 'origin', 'year', 'altitude', 'age'] as const
-    const score = (l: Lot) => keys.reduce((n, k, i) => n + (l[k] === lot[k] ? 1 << (4 - i) : 0), 0)
-    const match = lots.filter((l) => String(l[key]) === value).sort((a, b) => score(b) - score(a))[0]
+  function updateLot(
+    key: 'process' | 'origin' | 'year' | 'age' | 'altitude' | 'region' | 'village' | 'species',
+    value: string,
+  ) {
+    const keys = ['region', 'village', 'species', 'process', 'origin', 'year', 'altitude', 'age'] as const
+    const valueOf = (l: Lot, k: (typeof keys)[number]) =>
+      k === 'region'
+        ? lotRegion(l)
+        : k === 'village'
+          ? lotVillage(l)
+          : k === 'species'
+            ? lotSpecies(l)
+            : l[k]
+    const score = (l: Lot) =>
+      keys.reduce((n, k, i) => n + (valueOf(l, k) === valueOf(lot, k) ? 1 << (7 - i) : 0), 0)
+    const match = lots.filter((l) => valueOf(l, key) === value).sort((a, b) => score(b) - score(a))[0]
     if (!match) return
     change({ lot: match.id })
-    if (keys.some((k) => k !== key && k !== 'age' && k !== 'altitude' && match[k] !== lot[k]))
+    if (
+      keys.some(
+        (k) => k !== key && k !== 'age' && k !== 'altitude' && valueOf(match, k) !== valueOf(lot, k),
+      )
+    )
       tell('已匹配可售批次 ' + match.id + '，请核对产地、年份和工艺。')
   }
   function go(i: number) {
@@ -654,6 +744,10 @@ export default function Configurator({
     }
   }
   function check() {
+    if (issue) {
+      panel.current?.querySelector('[role=alert], .bookNotice')?.scrollIntoView({ block: 'center' })
+      return
+    }
     if (!correct || !contactSchema.safeParse(contact).success) {
       tell('请填写联系人及有效的手机号或邮箱。')
       return
@@ -666,8 +760,15 @@ export default function Configurator({
     if (busy) return
     wait(true)
     report('')
-    const body = JSON.stringify({ config, contact, expectedFen: total, edition, confirmed: true,
-      supplyRevision: delivery.data?.revision, estimateDate: delivery.data?.start })
+    const body = JSON.stringify({
+      config,
+      contact,
+      expectedFen: total,
+      edition,
+      confirmed: true,
+      supplyRevision: delivery.data?.revision,
+      estimateDate: delivery.data?.start,
+    })
     if (intent.current.body !== body) intent.current = { key: crypto.randomUUID(), body }
     try {
       const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/orders', {
@@ -689,7 +790,12 @@ export default function Configurator({
       wait(false)
     }
   }
-  const field = (label: string, key: Exclude<keyof Contact, 'sample'>, placeholder: string, limit: number) => (
+  const field = (
+    label: string,
+    key: 'date' | 'name' | 'address' | 'note',
+    placeholder: string,
+    limit: number,
+  ) => (
     <label className="field">
       {label}
       <input
@@ -707,7 +813,9 @@ export default function Configurator({
   return (
     <main className="studio" data-expanded={expanded}>
       <header>
-        <a href="#home" aria-label="返回添茶首页" style={{ textDecoration: 'none' }}><Brand /></a>
+        <a href="#home" aria-label="返回添茶首页" style={{ textDecoration: 'none' }}>
+          <Brand />
+        </a>
         <nav aria-label="定制步骤">
           {steps.map((t, i) => (
             <button key={t} aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
@@ -743,7 +851,7 @@ export default function Configurator({
         <Preview
           lot={lot}
           second={second}
-          focusSecond={!!config.secondArt && step === 2 && editingSecond}
+          focusSecond={!!config.secondArt && (step === 2 || advising) && editingSecond}
           config={config}
           view={view}
           show={show}
@@ -753,13 +861,14 @@ export default function Configurator({
           <div className="panel" id="options" ref={panel}>
             <Advisor
               key={session}
-              initialNeeds={session === 0 ? selection?.needs : undefined}
+              savedNeeds={guideNeeds}
               open={advising}
               online={modelEnabled}
               book={book}
               draft={draft}
               contact={contact}
               view={view}
+              focusSecond={!!config.secondArt && editingSecond}
               stale={!!latest}
               close={closeAdvisor}
               apply={(next) => {
@@ -767,7 +876,7 @@ export default function Configurator({
                 setDraft(next.draft)
                 setContact(next.contact)
                 setAmount(String(next.draft.quantity))
-                editSecond(false)
+                editSecond(!!next.focusSecond)
                 show(next.view)
                 tell('')
               }}
@@ -785,14 +894,18 @@ export default function Configurator({
                 />
               </div>
               {!modal && updateMessage}
-              {step === 0 && selection && guideNeeds && session === 0 && (
-                <div className="guideOrigin">
-                  {guideNeeds.purpose} · 已带入导购方案，可继续调整
-                  {guideNeeds.total && total > Math.round(guideNeeds.total * 100) && (
-                    <div>当前超出预算 {money(total - Math.round(guideNeeds.total * 100))}</div>
-                  )}
-                </div>
-              )}
+              {step === 0 &&
+                selection &&
+                guideNeeds?.purpose &&
+                session === 0 &&
+                guideNeeds === selection.needs && (
+                  <div className="guideOrigin">
+                    {guideNeeds.purpose} · 已带入导购方案，可继续调整
+                    {guideNeeds.total && total > Math.round(guideNeeds.total * 100) && (
+                      <div>当前超出预算 {money(total - Math.round(guideNeeds.total * 100))}</div>
+                    )}
+                  </div>
+                )}
               {step === 0 && (
                 <>
                   <div className="field">
@@ -836,18 +949,34 @@ export default function Configurator({
                   </div>
                   <div className="two">
                     <Select
-                      label="产地"
+                      label="产区"
                       icon={<MapPin />}
-                      values={origins}
-                      value={lot.origin}
-                      onChange={(v) => updateLot('origin', v)}
+                      values={[...new Set(lots.map(lotRegion))]}
+                      value={lotRegion(lot)}
+                      onChange={(v) => updateLot('region', v)}
                     />
+                    <Select
+                      label="山头 / 村寨"
+                      icon={<Mountain />}
+                      values={[...new Set(lots.map(lotVillage))]}
+                      value={lotVillage(lot)}
+                      onChange={(v) => updateLot('village', v)}
+                    />
+                  </div>
+                  <div className="two">
                     <Select
                       label="原料年份"
                       icon={<CalendarDays />}
                       values={years.map((y) => y + ' 年')}
                       value={lot.year + ' 年'}
                       onChange={(v) => updateLot('year', v.split(' ')[0])}
+                    />
+                    <Select
+                      label="树种"
+                      icon={<Sprout />}
+                      values={[...new Set(lots.map(lotSpecies))]}
+                      value={lotSpecies(lot)}
+                      onChange={(v) => updateLot('species', v)}
                     />
                   </div>
                   <Accordion type="single" collapsible className="folds">
@@ -870,10 +999,11 @@ export default function Configurator({
                       </div>
                       <div className="muted linked">
                         <Info />
-                        {lot.id} · 海拔与树龄按在售批次联动
+                        {lot.id} · 山头、树种、海拔与树龄按在售批次联动
                       </div>
                     </Section>
                   </Accordion>
+                  <ProductInfo lot={lot} />
                   {quantityPicker}
                 </>
               )}
@@ -1019,7 +1149,7 @@ export default function Configurator({
                 <>
                   <Accordion type="single" collapsible className="folds">
                     <Section
-                      title="选配清单"
+                      title={pending ? '预览清单' : research ? '参考清单' : '选配清单'}
                       value="order"
                       summary={
                         config.sachet
@@ -1039,7 +1169,7 @@ export default function Configurator({
                   {quantityPicker}
                   <button
                     className="pdfLink"
-                    disabled={makingPdf || !!latest || !correct}
+                    disabled={makingPdf || !!latest || !correct || hold}
                     onClick={async () => {
                       makePdf(true)
                       try {
@@ -1068,15 +1198,28 @@ export default function Configurator({
                     <FileDown />
                     {makingPdf ? '正在生成…' : '下载 PDF 报价单'}
                   </button>
+                  {pending && (
+                    <div className="bookNotice">
+                      <span>{pending} 以下为预览值，可返回选茶修改。</span>
+                      <button
+                        disabled={!correct}
+                        onClick={() => updateNeeds({ quantity, form, ...config.sachet })}
+                      >
+                        确认使用 {quantity}
+                        {unit} · {boxContents(config) || pack.name} · {pack.grams}g/{pack.unit}
+                      </button>
+                    </div>
+                  )}
+                  <InquiryFields
+                    contact={contact}
+                    change={updateNeeds}
+                    arrival={field('期望到货日', 'date', '', 10)}
+                  />
+                  {issue && !pending && <p role="alert">{issue}</p>}
                   {field('联系人', 'name', '请填写姓名', 40)}
                   {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
                   <Accordion type="single" collapsible className="folds">
-                    <Section
-                      value="extra"
-                      title="交期与备注"
-                      summary={contact.date || (contact.note ? '已填写备注' : '选填')}
-                    >
-                      {field('期望交期', 'date', '', 10)}
+                    <Section value="extra" title="采购备注" summary={contact.note ? '已填写备注' : '选填'}>
                       {field('备注', 'note', '其他定制需求', 300)}
                     </Section>
                   </Accordion>
@@ -1096,19 +1239,14 @@ export default function Configurator({
               contact={contact}
               needs={guideNeeds}
               total={total}
-              disabled={!!latest || !correct}
+              disabled={!!latest || !correct || hold}
               onDate={(date) => setContact({ ...contact, date })}
               onSample={(sample) => {
-                const prior = notes(guideNeeds ?? {}, false)
-                const next = { ...guideNeeds, sample }
-                const note = prior && contact.note.endsWith(prior)
-                  ? contact.note.slice(0, -prior.length) + notes(next, false)
-                  : contact.note
-                setGuideNeeds(next)
-                setContact({ ...contact, sample, note })
+                updateNeeds({ sample })
               }}
               onApply={(patch) => {
                 const next = adjust(draft, patch)
+                manualSelection({ quantity: next.quantity, ...active(next).sachet })
                 setDraft(next)
                 setAmount(String(next.quantity))
                 editSecond(false)
@@ -1120,9 +1258,23 @@ export default function Configurator({
             <div className="bill">
               <div className="figure">
                 <span>预估总价</span>
-                <strong aria-live="polite">{latest ? '待更新' : correct ? money(total) : '—'}</strong>
+                <strong aria-live="polite">
+                  {latest
+                    ? '待更新'
+                    : pending
+                      ? '待补规格'
+                      : research
+                        ? '待询价'
+                        : correct
+                          ? money(total)
+                          : '—'}
+                </strong>
               </div>
-              <button aria-label="费用明细" onClick={() => setModal('fees')} disabled={!!latest}>
+              <button
+                aria-label="费用明细"
+                onClick={() => setModal('fees')}
+                disabled={!!latest || !!pending || research}
+              >
                 费用明细
                 <ChevronUp />
               </button>
@@ -1141,7 +1293,7 @@ export default function Configurator({
                 {advising ? (
                   '核对采购需求'
                 ) : step === 3 ? (
-                  '预览采购邮件'
+                  '预览企业询价单'
                 ) : (
                   <>
                     下一步<span>{steps[step + 1]}</span>
@@ -1211,6 +1363,7 @@ export default function Configurator({
                       (!d.cake.second || lots.some((l) => l.id === d.cake.second))
                     setDraft(inStock ? d : { ...d, cake: { ...d.cake, second: '' }, lot: lots[0].id })
                     setAmount(String(d.quantity))
+                    setContact(blank)
                     resetAdvisor()
                     setStep(0)
                     show(d[d.form].boxed ? 'all' : 'inner')
@@ -1251,6 +1404,7 @@ export default function Configurator({
           (receipt ? (
             <>
               <h3>{receipt.id}</h3>
+              <InquirySheet id={receipt.id} sheet={enterpriseSheet(config, contact, quote(config, book))} />
               <section className="ticket">
                 <label>
                   订单查询码
@@ -1323,31 +1477,48 @@ export default function Configurator({
                   <span>
                     {pack.name} · {quantity} {unit}
                   </span>
-                  <strong>{money(total)}</strong>
+                  <strong>{research ? '待询价' : money(total)}</strong>
                 </div>
                 <p>
                   {contact.name}　{contact.address}
                 </p>
-                <p>期望交期　{contact.date || '待商定'}</p>
-                <p>{delivery.data ? deliverySummary(delivery.data, contact.date, !!contact.sample)
-                  : delivery.error ? '暂时无法测算交期，提交后由厂家确认。' : '正在核对交期…'}</p>
+                <InquirySheet sheet={enterpriseSheet(config, contact, quote(config, book))} />
+                {!research && (
+                  <p>
+                    {delivery.data
+                      ? deliverySummary(delivery.data, contact.date, !!contact.sample)
+                      : delivery.error
+                        ? '暂时无法测算交期，提交后由厂家确认。'
+                        : '正在核对交期…'}
+                  </p>
+                )}
                 {contact.note && <p>备注　{contact.note}</p>}
               </div>
               <Accordion type="single" collapsible className="folds" defaultValue="spec">
                 <Section title="茶品与包装" value="spec">
                   {summary}
                 </Section>
-                <Section title="费用明细" value="fees" summary={money(total)}>
-                  {details}
-                </Section>
+                {!research && (
+                  <Section title="费用明细" value="fees" summary={money(total)}>
+                    {details}
+                  </Section>
+                )}
               </Accordion>
               <p className="muted">
-                附{pack.pack}
-                {form === 'loose' ? '正面、侧面及背面' : ''}
-                {gift ? '及盒面' : ''}效果校样。
+                {contact.inquiry?.scope === '只换外盒'
+                  ? '仅附盒面效果校样。'
+                  : '附' +
+                    pack.pack +
+                    (form === 'loose' ? '正面、侧面及背面' : '') +
+                    (gift && contact.inquiry?.scope !== '只换内包装' ? '及盒面' : '') +
+                    '效果校样。'}
                 {live ? '确认后将向厂家提交采购需求与联系方式。' : '演示模式，仅保存采购单及邮件草稿。'}
               </p>
-              <button className="primary" disabled={busy || !!latest || (!delivery.data && !delivery.error)} onClick={submit}>
+              <button
+                className="primary"
+                disabled={busy || !!latest || !!issue || (!research && !delivery.data && !delivery.error)}
+                onClick={submit}
+              >
                 <Mail />
                 {busy ? '提交中…' : live ? '发送采购单给厂家' : '确认并保存采购单'}
               </button>

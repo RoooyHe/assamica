@@ -1,7 +1,18 @@
 import { PDFDocument, PageSizes } from 'pdf-lib'
 import { artwork } from './artwork'
 import { brandName } from './brand'
-import { quote, printLot, purchaseUnit, money, describe, type Config, type Catalog } from './catalog'
+import {
+  quote,
+  printLot,
+  purchaseUnit,
+  money,
+  describe,
+  lotRegion,
+  lotVillage,
+  lotSpecies,
+  type Config,
+  type Catalog,
+} from './catalog'
 
 // Rasterize the proof and Chinese text together, preserving the browser's font fallback.
 export async function downloadEstimate(c: Config, book: Catalog) {
@@ -92,7 +103,17 @@ export async function downloadEstimate(c: Config, book: Catalog) {
   let y = 348
   for (const l of second ? [lot, second] : [lot]) {
     text(
-      [l.origin, l.year + ' 年原料', l.process, l.altitude, '树龄 ' + l.age, l.id].join('   ·   '),
+      [
+        l.origin,
+        lotRegion(l),
+        lotVillage(l),
+        lotSpecies(l),
+        l.year + ' 年原料',
+        l.process,
+        l.altitude,
+        '树龄 ' + l.age,
+        l.id,
+      ].join('   ·   '),
       44,
       y,
       10,

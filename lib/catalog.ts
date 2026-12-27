@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { profileSchema, productRows, type Profile } from './product.ts'
+import { inquirySchema, inquiryRows, inquiryIssue } from './inquiry.ts'
 
 export const forms = {
   cake: { name: '饼茶', unit: '饼', grams: 357, pack: '棉纸', gift: '单饼礼盒', fee: 300 },
@@ -6,6 +8,19 @@ export const forms = {
 }
 export type Form = keyof typeof forms
 export const origins = ['易武', '勐海', '景迈']
+export const regions = ['西双版纳', '临沧', '普洱']
+export const villages = ['易武', '薄荷塘', '老班章', '新班章', '冰岛', '昔归', '景迈', '南糯山']
+export const species = ['云南大叶种', '勐海大叶种', '群体种']
+export const villagePriceFactors: Record<string, number> = {
+  易武: 1,
+  薄荷塘: 1.18,
+  老班章: 1.35,
+  新班章: 1.22,
+  冰岛: 1.38,
+  昔归: 1.18,
+  景迈: 1.08,
+  南糯山: 1.04,
+}
 export const years = [2020, 2022, 2024]
 export const grades = [
   { altitude: '1500–1700 m', age: '80–120 年' },
@@ -20,6 +35,8 @@ export const palettes = [
   { name: '茶青绿', base: '#50883f', ink: '#ffe3a0', foil: '#f6cd7a' },
 ]
 export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
+// Older designs always printed the signature in Song type.
+export const defaultSignFont = 1
 export const patterns = ['远山', '云海', '涟漪', '竹影', '素面']
 export const edition = 'demo-v1'
 
@@ -49,6 +66,70 @@ export const lots = rows.flatMap(([cake, loose], i) =>
     enabled: true,
     id: 'LOT-' + (i + 1) + (p ? 'R' : 'S'),
     origin: origins[Math.floor(i / 6)],
+    region: i < 6 ? '西双版纳' : i < 12 ? '临沧' : '普洱',
+    village: [
+      '易武',
+      '易武',
+      '易武',
+      '易武',
+      '薄荷塘',
+      '南糯山',
+      '冰岛',
+      '昔归',
+      '景迈',
+      '老班章',
+      '新班章',
+      '易武',
+      '景迈',
+      '景迈',
+      '南糯山',
+      '易武',
+      '易武',
+      '景迈',
+    ][i],
+    species: [
+      '云南大叶种',
+      '云南大叶种',
+      '勐海大叶种',
+      '勐海大叶种',
+      '云南大叶种',
+      '群体种',
+      '云南大叶种',
+      '群体种',
+      '群体种',
+      '勐海大叶种',
+      '勐海大叶种',
+      '云南大叶种',
+      '群体种',
+      '群体种',
+      '群体种',
+      '云南大叶种',
+      '云南大叶种',
+      '群体种',
+    ][i],
+    marketFactor:
+      villagePriceFactors[
+        [
+          '易武',
+          '易武',
+          '易武',
+          '易武',
+          '薄荷塘',
+          '南糯山',
+          '冰岛',
+          '昔归',
+          '景迈',
+          '老班章',
+          '新班章',
+          '易武',
+          '景迈',
+          '景迈',
+          '南糯山',
+          '易武',
+          '易武',
+          '景迈',
+        ][i]
+      ],
     year: years[Math.floor(i / 2) % 3],
     process,
     ...grades[i % 2],
@@ -66,7 +147,27 @@ const sachetSchema = z
   .strict()
 export type Sachet = z.infer<typeof sachetSchema>
 export const defaultSachet: Sachet = { grams: 5, perBox: 10 }
-export type Lot = (typeof lots)[number] & { mixed?: boolean; sachet?: Sachet }
+export type Lot = Omit<(typeof lots)[number], 'region' | 'village' | 'species' | 'marketFactor'> & {
+  region?: string
+  village?: string
+  species?: string
+  marketFactor?: number
+  mixed?: boolean
+  sachet?: Sachet
+  profile?: Profile
+}
+export function lotRegion(lot: Lot) {
+  return lot.region ?? (lot.origin === '勐海' ? '西双版纳' : lot.origin === '景迈' ? '普洱' : '西双版纳')
+}
+export function lotVillage(lot: Lot) {
+  return lot.village ?? lot.origin
+}
+export function lotSpecies(lot: Lot) {
+  return lot.species ?? '云南大叶种'
+}
+export function lotFactor(lot: Lot) {
+  return lot.marketFactor ?? villagePriceFactors[lotVillage(lot)] ?? 1
+}
 export function printLot(lot: Lot, c: Config): Lot {
   if (c.sachet) return { ...lot, sachet: c.sachet }
   return c.second ? { ...lot, mixed: true } : lot
@@ -91,6 +192,11 @@ const lotId = z.string().regex(/^LOT-[A-Z0-9-]{1,36}$/)
 export const lotSchema = z
   .object({
     id: lotId,
+    profile: profileSchema.optional(),
+    region: z.string().trim().min(1).max(12).optional(),
+    village: z.string().trim().min(1).max(16).optional(),
+    species: z.string().trim().min(1).max(24).optional(),
+    marketFactor: z.number().min(0.5).max(5).optional(),
     enabled: z.boolean(),
     origin: z
       .string()
@@ -169,7 +275,16 @@ export const catalogSchema = z
     const ids = new Set(),
       seen = new Set()
     for (const row of book.lots) {
-      const key = [row.origin, row.process, row.year, row.altitude, row.age].join('/')
+      const key = [
+        row.origin,
+        lotRegion(row),
+        lotVillage(row),
+        lotSpecies(row),
+        row.process,
+        row.year,
+        row.altitude,
+        row.age,
+      ].join('/')
       if (ids.has(row.id) || (row.enabled && seen.has(key)))
         ctx.addIssue({ code: 'custom', message: '批次编号重复或在售茶品规格重复' })
       ids.add(row.id)
@@ -241,11 +356,13 @@ const art = z
         sign: transform.optional(),
         logo: transform.optional(),
         horizontal: z.boolean().optional(),
+        signHorizontal: z.boolean().optional(),
       })
       .strict()
       .optional(),
     color: choice(palettes),
     font: choice(fonts),
+    signFont: choice(fonts).optional(),
     pattern: choice(patterns),
     title: z
       .string()
@@ -299,6 +416,7 @@ export const contactSchema = z
       ),
     date: z.union([z.literal(''), z.iso.date()]),
     sample: z.boolean().optional(),
+    inquiry: inquirySchema.optional(),
     note: z.string().trim().max(300),
   })
   .strict()
@@ -315,6 +433,10 @@ export const purchaseSchema = z
     key: z.uuid(),
   })
   .strict()
+  .superRefine(({ config, contact }, ctx) => {
+    const message = inquiryIssue(config, contact)
+    if (message) ctx.addIssue({ code: 'custom', path: ['contact', 'inquiry'], message })
+  })
 
 export function blankDesign() {
   const inner: Art = { color: 0, font: 0, pattern: 0, title: '云山藏韵', sign: '春茶纪念' }
@@ -395,7 +517,10 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
     units = n * (c.pair ? 2 : c.gift && c.sachet ? c.sachet.perBox : 1)
   // Round once to fen per retail unit, after the quantity discount.
   const rate = n >= fees.threshold ? fees.percent : 100
-  const price = Math.max(1, Math.round((lot[c.form] * pack.grams * rate) / (forms[c.form].grams * 100)))
+  const price = Math.max(
+    1,
+    Math.round((lot[c.form] * pack.grams * rate * lotFactor(lot)) / (forms[c.form].grams * 100)),
+  )
   const foilCount =
     (c.inner.foil ? (c.secondArt ? n : units) : 0) + (c.secondArt?.foil ? n : 0) + (c.gift?.foil ? n : 0)
   const lines = [
@@ -410,8 +535,8 @@ export function quote(c: Config, book: Catalog = defaultCatalog) {
             name: '第二饼 · ' + second.origin,
             unit:
               n >= fees.threshold
-                ? Math.max(1, Math.round((second.cake * fees.percent) / 100))
-                : second.cake,
+                ? Math.max(1, Math.round((second.cake * fees.percent * lotFactor(second)) / 100))
+                : Math.max(1, Math.round(second.cake * lotFactor(second))),
             count: n,
           },
         ]
@@ -438,10 +563,12 @@ export function printOptions(a: Art) {
     palettes[a.color].name,
     a.material !== undefined ? materials[a.material] : '',
     a.background ? '自定义背景' : patterns[a.pattern],
-    fonts[a.font],
+    '标题' + fonts[a.font] + (a.layout?.horizontal ? '横排' : '竖排'),
+    a.sign.trim()
+      ? '落款' + fonts[a.signFont ?? defaultSignFont] + (a.layout?.signHorizontal ? '横排' : '竖排')
+      : '',
     a.foil ? '标题烫金' : '彩印',
     a.logo ? '企业 Logo' : '',
-    a.layout?.horizontal ? '横排' : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -449,10 +576,76 @@ export function printOptions(a: Art) {
 export function describe(a: Art) {
   return [printOptions(a), '「' + a.title + '」', a.sign].filter(Boolean).join(' · ')
 }
-export function letter(c: Config, contact: Contact, book: Catalog = defaultCatalog) {
-  const { lot, second, pack, lines, total, units } = quote(c, book)
+export type Sheet = { title: string; rows: string[][] }[]
+
+// A buyer-safe snapshot. Keep free-form notes, contact details and staff comments separate.
+export function enterpriseSheet(c: Config, contact: Contact, estimate: ReturnType<typeof quote>): Sheet {
+  const issue = inquiryIssue(c, contact)
+  if (issue) throw Error(issue)
+  const { lot, second, units, pack, edition, total } = estimate
+  const research = contact.inquiry?.mode === '开发新茶款'
+  const fields = inquiryRows(contact.inquiry ? contact : { ...contact, inquiry: {} })
+  const follow = ['厂家交期', '采购商下一步', '厂家待核实']
   return [
-    '普洱茶定制采购需求 · ' + c.quantity + ' ' + purchaseUnit(c),
+    {
+      title: '采购商要求',
+      rows: [
+        ...fields.filter(([name]) => !follow.includes(name)),
+        ['期望到货日', contact.date || '待商定'],
+        ['采购数量', c.quantity + ' ' + purchaseUnit(c)],
+        [
+          '规格与用量',
+          c.sachet && c.gift
+            ? c.quantity + ' 盒 × ' + c.sachet.perBox + ' 袋/盒 × ' + pack.grams + ' 克/袋'
+            : units + ' ' + pack.unit + ' × ' + pack.grams + ' 克',
+        ],
+        [
+          '净茶需求',
+          '共 ' +
+            units +
+            (c.sachet ? ' 袋' : ' ' + pack.unit) +
+            ' · ' +
+            (units * pack.grams) / 1000 +
+            ' 公斤',
+        ],
+        ['包装要求', c.gift ? pack.gift + ' · ' + describe(c.gift) : '不配礼盒'],
+        ...(contact.inquiry?.scope === '只换外盒' ? [] : [[pack.pack, describe(c.inner)]]),
+        ...(c.secondArt && contact.inquiry?.scope !== '只换外盒'
+          ? [['第二饼棉纸', describe(c.secondArt)]]
+          : []),
+      ],
+    },
+    {
+      title: '供方确认与下一步',
+      rows: [
+        ['供货状态', '待核实，询价不预占库存'],
+        ['报价状态', research ? '研发待询价' : '目录预估 ' + money(total) + '，税运另议，成交价待确认'],
+        ...fields.filter(([name]) => follow.includes(name)),
+      ],
+    },
+    {
+      title: research ? '参考茶品与资料出处' : '茶品与资料出处',
+      rows: [
+        ['目录版本', edition],
+        ...productRows(lot, second ? '第一饼' : '茶品'),
+        ...(second ? productRows(second, '第二饼') : []),
+      ],
+    },
+  ]
+}
+export function letter(c: Config, contact: Contact, book: Catalog = defaultCatalog) {
+  const estimate = quote(c, book)
+  const { lot, second, pack, lines, total, units } = estimate
+  const research = contact.inquiry?.mode === '开发新茶款'
+  return [
+    '普洱茶企业询价单 · ' + c.quantity + ' ' + purchaseUnit(c),
+    ...enterpriseSheet(c, contact, estimate).flatMap((section) => [
+      '',
+      '【' + section.title + '】',
+      ...section.rows.map(([label, value]) => label + '　' + value),
+    ]),
+    '',
+    '【包装与计价明细】',
     (boxContents(c) ? boxContents(c) + ' · ' : '') +
       '共 ' +
       units +
@@ -460,7 +653,8 @@ export function letter(c: Config, contact: Contact, book: Catalog = defaultCatal
       pack.unit +
       ' · 净重 ' +
       units * pack.grams +
-      ' g',
+      ' g' +
+      (contact.inquiry ? '（' + (units * pack.grams) / 1000 + ' 公斤）' : ''),
     [lot.origin, lot.year + ' 年原料', lot.process, pack.name, pack.grams + ' g / ' + pack.unit].join(
       ' · ',
     ),
@@ -487,8 +681,14 @@ export function letter(c: Config, contact: Contact, book: Catalog = defaultCatal
     ...(c.secondArt ? ['第二饼棉纸　' + describe(c.secondArt)] : []),
     c.gift ? pack.gift + '　' + describe(c.gift) : '不配礼盒',
     '',
-    ...lines.map((l) => l.name + '　' + money(l.unit) + ' × ' + l.count + ' = ' + money(l.count * l.unit)),
-    '预估合计　' + money(total) + '（税运另议）',
+    ...(research
+      ? ['研发报价　待询价']
+      : [
+          ...lines.map(
+            (l) => l.name + '　' + money(l.unit) + ' × ' + l.count + ' = ' + money(l.count * l.unit),
+          ),
+          '预估合计　' + money(total) + '（税运另议）',
+        ]),
     '',
     '采购人　' + contact.name,
     '联系方式　' + contact.address,

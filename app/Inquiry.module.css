@@ -1,0 +1,25 @@
+.product, .sheet {
+  color: #254639;
+  margin: 12px 0;
+  background: #f5f8f4;
+  border: 1px solid #dce6db;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.product summary, .sheet summary { cursor: pointer; font-weight: 600; }
+.product p { margin: 5px 0; }
+.product a { color: #19604a; text-decoration: underline; text-underline-offset: 2px; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; padding: 4px 0 10px; }
+.title b { font-size: 16px; }
+.title small { font-size: 12px; color: #597268; }
+.sheet details { border-top: 1px solid #dce6db; padding: 8px 0; }
+.sheet dl { margin: 6px 0 0; }
+.sheet dl div { display: grid; grid-template-columns: 6em 1fr; gap: 8px; margin: 5px 0; }
+.sheet dt { color: #63756b; }
+.sheet dd { margin: 0; }
+.sheet button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border: 1px solid #afc5b7; padding: 9px; border-radius: 8px; color: #174737; background: white; font-size: 13px; }
+.sheet button:hover { background: #e8f1ea; }
