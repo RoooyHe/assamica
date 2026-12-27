@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes } from 'node:crypto'
 import { letter, purchaseSchema, quote } from '../lib/catalog.ts'
 import { current, initCatalog } from './catalog.ts'
 import { renderProofs } from './proofs.ts'
@@ -15,6 +15,14 @@ export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cw
     CREATE TABLE IF NOT EXISTS orders (
       id TEXT PRIMARY KEY, intent TEXT UNIQUE, snapshot TEXT NOT NULL,
       created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS buyerAccess(
+      id TEXT PRIMARY KEY REFERENCES orders(id), code TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS originals(
+      id TEXT NOT NULL REFERENCES orders(id), slot TEXT NOT NULL, version INTEGER NOT NULL,
+      ext TEXT NOT NULL, width INTEGER NOT NULL,height INTEGER NOT NULL,updated INTEGER NOT NULL,
+      content BLOB NOT NULL, PRIMARY KEY(id,slot)
     );
     CREATE TABLE IF NOT EXISTS mail (
       id TEXT PRIMARY KEY REFERENCES orders(id), recipient TEXT, body TEXT NOT NULL,
@@ -46,6 +54,10 @@ export function mailEnabled() {
   )
 }
 
+function access(db: DatabaseSync, id: string) {
+  db.prepare('INSERT OR IGNORE INTO buyerAccess VALUES(?,?)').run(id, randomBytes(16).toString('hex'))
+  return String(db.prepare('SELECT code FROM buyerAccess WHERE id=?').get(id)!.code)
+}
 export function place(db: DatabaseSync, input: unknown) {
   const parsed = purchaseSchema.safeParse(input)
   if (!parsed.success) return { error: '请检查茶品、文字、数量与联系方式。', code: 422 }
@@ -61,8 +73,9 @@ export function place(db: DatabaseSync, input: unknown) {
         db.exec('ROLLBACK')
         return { error: '本次提交内容有变，请重新确认。', code: 409 }
       }
+      const tracking = access(db, String(old.id))
       db.exec('COMMIT')
-      return { id: old.id, status: old.status, code: 200 }
+      return { tracking, id: old.id, status: old.status, code: 200 }
     }
     const book = current(db)
     if (
@@ -95,8 +108,9 @@ export function place(db: DatabaseSync, input: unknown) {
       state,
       now,
     )
+    const tracking = access(db, id)
     db.exec('COMMIT')
-    return { id, status: state, code: 201 }
+    return { tracking, id, status: state, code: 201 }
   } catch (err) {
     db.exec('ROLLBACK')
     throw err

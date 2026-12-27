@@ -1,4 +1,5 @@
 'use client'
+import Metrics from './Metrics'
 import Styles from './Styles'
 import Orders from './Orders'
 import { ClipboardList } from 'lucide-react'
@@ -347,13 +348,15 @@ export default function Admin() {
       <div className="factoryBody">
         <div className="headRow">
           <div>
-            <h1>{tab === 2 ? '采购订单' : '商品与价格'}</h1>
+            <h1>
+              {tab === 4 ? '经营看板' : tab === 2 ? '采购订单' : tab === 3 ? '包装模板' : '商品与价格'}
+            </h1>
             <p className="sub">
               {mode === 'local' ? '本机开发模式' : '厂家管理'} · 当前版本 {base.edition} · 在售 {listed} /{' '}
               {lots.length} 个批次
             </p>
           </div>
-          <div className="btns" hidden={tab === 2}>
+          <div className="btns" hidden={tab === 2 || tab === 4}>
             {dirty && <button onClick={() => open('reset')}>放弃草稿</button>}
             <button className="primary" disabled={!dirty} onClick={() => open('publish')}>
               发布更改{dirty ? '（' + (changes.length + costs.length + Number(styleChanged)) + '）' : ''}
@@ -361,7 +364,7 @@ export default function Admin() {
           </div>
         </div>
         <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单', '包装模板'].map((label, i) => (
+          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板'].map((label, i) => (
             <button
               key={label}
               aria-pressed={tab === i}
@@ -377,6 +380,7 @@ export default function Admin() {
           ))}
         </div>
         {!edit && notices}
+        {tab === 4 && <Metrics token={key.current} />}
         {tab === 3 && <Styles key={base.edition} book={book} stage={stage} />}
         {tab === 2 && <Orders token={key.current} />}
         <div hidden={tab !== 0}>

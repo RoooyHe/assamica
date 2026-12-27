@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { originals } from './customer.ts'
 import { mailEnabled } from './orders.ts'
 import {
   decisions,
@@ -13,6 +14,7 @@ import {
 
 const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待跟进') AS state,
   coalesce(f.revision,0) AS revision,
+  (SELECT COUNT(*) FROM originals WHERE id=o.id) AS originalCount,
   (SELECT decision FROM reviews WHERE id=o.id ORDER BY seq DESC LIMIT 1) AS approval,
   json_extract(o.snapshot,'$.request.contact.name') AS name,
   json_extract(o.snapshot,'$.estimate.lot.origin') AS origin,
@@ -26,6 +28,50 @@ const base = `WITH list AS (SELECT o.id,o.created,m.status,coalesce(f.state,'待
   CASE WHEN json_extract(o.snapshot,'$.request.config.gift') IS NULL THEN '无盒' ELSE json_extract(o.snapshot,'$.estimate.pack.gift') END AS pack,
   json_extract(o.snapshot,'$.estimate.total') AS total
   FROM orders o JOIN mail m ON m.id=o.id LEFT JOIN followup f ON f.id=o.id AND f.revision=(SELECT MAX(revision) FROM followup WHERE id=o.id))`
+export function dashboard(db: DatabaseSync, days: 7 | 30 | 90, demo: boolean, now = Date.now()) {
+  const day = 86400000,
+    offset = 8 * 3600000
+  const start = Math.floor((now + offset) / day) * day - offset - (days - 1) * day
+  const series = Array.from({ length: days }, (_, i) => ({
+    date: new Date(start + i * day + offset).toISOString().slice(0, 10),
+    count: 0,
+    value: 0,
+  }))
+  const rows = db
+    .prepare(
+      base +
+        ` SELECT created,state,pack,form,total,quantity,approval,status FROM list WHERE created BETWEEN ? AND ? AND (status='preview')=?`,
+    )
+    .all(start, now, Number(demo))
+  const packs = new Map<string, number>()
+  let sets = 0,
+    total = 0,
+    pending = 0,
+    errors = 0
+  for (const row of rows) {
+    const point = series[Math.floor((Number(row.created) - start) / day)]
+    point.count++
+    point.value += Number(row.total)
+    total += Number(row.total)
+    sets += Number(row.quantity)
+    if (row.approval === '待审批' && row.state !== '已关闭') pending++
+    if (row.status === 'failed' || row.status === 'check') errors++
+    const name = row.pack === '无盒' ? row.form + ' · 无盒' : String(row.pack)
+    packs.set(name, (packs.get(name) ?? 0) + Number(row.quantity))
+  }
+  return {
+    days,
+    demo,
+    orders: rows.length,
+    sets,
+    total,
+    pending,
+    errors,
+    series,
+    states: states.map((name) => ({ name, count: rows.filter((r) => r.state === name).length })),
+    packs: Array.from(packs, ([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+  }
+}
 export function summaries(db: DatabaseSync, query = '', state = '', page = 1): OrderPage {
   const filter =
     " FROM list WHERE (?='' OR state=?) AND instr(lower(id||' '||name||' '||origin||' '||lot),lower(?))>0"
@@ -53,7 +99,15 @@ export function detail(db: DatabaseSync, id: string): Detail | null {
   const reviews = db
     .prepare('SELECT seq,sample,decision,reason,created,status FROM reviews WHERE id=? ORDER BY seq DESC')
     .all(id) as unknown as Review[]
-  return { ...entry, reviews, history, body: String(row.body), images, edition: String(row.edition) }
+  return {
+    ...entry,
+    originals: originals(db, id),
+    reviews,
+    history,
+    body: String(row.body),
+    images,
+    edition: String(row.edition),
+  }
 }
 const reviewInput = z
   .object({

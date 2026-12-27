@@ -34,11 +34,25 @@ export type Summary = {
   status: string
   state: State
   revision: number
+  originalCount: number
   approval: Review['decision'] | null
 }
 export type OrderPage = { rows: Summary[]; total: number }
 export type Log = { revision: number; updated: number; state: State; memo: string }
+export type Dashboard = {
+  days: number
+  demo: boolean
+  orders: number
+  sets: number
+  total: number
+  pending: number
+  errors: number
+  series: { date: string; count: number; value: number }[]
+  states: { name: string; count: number }[]
+  packs: { name: string; count: number }[]
+}
 export type Detail = Summary & {
+  originals: import('./customer.ts').Original[]
   reviews: Review[]
   body: string
   history: Log[]

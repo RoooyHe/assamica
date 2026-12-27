@@ -43,6 +43,10 @@ import {
 import type { View } from '../lib/scene'
 import Templates from './Templates'
 import Preview from './Preview'
+import Customer from './Customer'
+import PlanCode from './PlanCode'
+import type { Ticket } from '../lib/customer'
+import './customer.css'
 import ArtEditor from './ArtEditor'
 import type { Surface } from '../lib/placement'
 import './editor.css'
@@ -50,7 +54,7 @@ import './editor.css'
 const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
 const storageKey = 'assamica:designs:v1'
 type Saved = { draft: Draft; time: string }
-type Receipt = { id: string; status: string; draft?: string }
+type Receipt = Ticket & { status: string; draft?: string }
 const blank = { name: '', address: '', date: '', note: '' }
 
 function Brand() {
@@ -268,7 +272,8 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
     [busy, wait] = useState(false)
   const [receipt, done] = useState<Receipt | null>(null),
     [error, report] = useState('')
-  const [modal, setModal] = useState<'plans' | 'fees' | 'email' | null>(null)
+  const [ticket, startTicket] = useState<Ticket | null>(null)
+  const [modal, setModal] = useState<'customer' | 'plans' | 'fees' | 'email' | null>(null)
   const panel = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null)
   const intent = useRef({ key: '', body: '' })
@@ -564,16 +569,27 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             </button>
           ))}
         </nav>
-        <button
-          className="plans"
-          onClick={() => {
-            report('')
-            setModal('plans')
-          }}
-        >
-          <Bookmark />
-          我的方案{saved.length > 0 && <sup>{saved.length}</sup>}
-        </button>
+        <div className="clientLinks">
+          <button
+            onClick={() => {
+              report('')
+              startTicket(null)
+              setModal('customer')
+            }}
+          >
+            我的订单
+          </button>
+          <button
+            className="plans"
+            onClick={() => {
+              report('')
+              setModal('plans')
+            }}
+          >
+            <Bookmark />
+            我的方案{saved.length > 0 && <sup>{saved.length}</sup>}
+          </button>
+        </div>
       </header>
       <div className="workspace">
         <Preview
@@ -912,13 +928,15 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
       >
         <div className="dialogTitle">
           <h2>
-            {modal === 'plans'
-              ? '我的方案'
-              : modal === 'fees'
-                ? '费用明细'
-                : receipt
-                  ? '采购单已保存'
-                  : '采购邮件预览'}
+            {modal === 'customer'
+              ? '客户中心'
+              : modal === 'plans'
+                ? '我的方案'
+                : modal === 'fees'
+                  ? '费用明细'
+                  : receipt
+                    ? '采购单已保存'
+                    : '采购邮件预览'}
           </h2>
           {!receipt && (
             <button aria-label="关闭" className="icon" disabled={busy} onClick={() => setModal(null)}>
@@ -926,6 +944,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             </button>
           )}
         </div>
+        {modal === 'customer' && <Customer initial={ticket} />}
         {modal === 'plans' && (
           <>
             <p className="muted">
@@ -947,23 +966,7 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
             >
               生成分享链接
             </button>
-            {link && (
-              <label>
-                分享链接 · 7 天有效
-                <input readOnly value={link} onFocus={(e) => e.target.select()} />
-                <button
-                  onClick={(e) => {
-                    const btn = e.currentTarget
-                    navigator.clipboard
-                      .writeText(link)
-                      .then(() => (btn.textContent = '已复制'))
-                      .catch(() => report('请手动复制链接'))
-                  }}
-                >
-                  复制链接
-                </button>
-              </label>
-            )}
+            {link && <PlanCode link={link} key={link} />}
             {saved.map(({ draft: d, time }, i) => (
               <div key={i} className="plan">
                 <button
@@ -1006,11 +1009,50 @@ export default function Configurator({ live, catalog }: { live: boolean; catalog
           (receipt ? (
             <>
               <h3>{receipt.id}</h3>
+              <section className="ticket">
+                <label>
+                  订单查询码
+                  <input
+                    readOnly
+                    aria-label="订单查询码"
+                    value={receipt.tracking}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+                <p className="muted">请保存单号与查询码。持有者可查看进度及管理原稿，请勿转发。</p>
+                <button
+                  onClick={async (e) => {
+                    const b = e.currentTarget
+                    try {
+                      await navigator.clipboard.writeText(receipt.id + '\n' + receipt.tracking)
+                      b.textContent = '已复制'
+                    } catch {
+                      b.textContent = '请手动复制'
+                    }
+                  }}
+                >
+                  <Copy />
+                  复制单号与查询码
+                </button>
+              </section>
               <p>
                 {receipt.status === 'preview'
                   ? '采购单及邮件草稿已保存在服务器，未对外发送。'
                   : '已记录采购需求，邮件状态为 ' + receipt.status + '。'}
               </p>
+              <button
+                className="primary"
+                onClick={() => {
+                  startTicket({ id: receipt.id, tracking: receipt.tracking })
+                  done(null)
+                  setContact(blank)
+                  intent.current = { key: '', body: '' }
+                  go(0)
+                  setModal('customer')
+                }}
+              >
+                查看进度与上传原稿
+              </button>
               {receipt.draft && (
                 <a href={'data:message/rfc822;base64,' + receipt.draft} download={receipt.id + '.eml'}>
                   下载邮件草稿与包装校样（.eml）

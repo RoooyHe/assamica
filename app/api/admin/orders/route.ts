@@ -2,7 +2,7 @@ import { handleAccess } from '../../../../server/admin'
 import { openStore } from '../../../../server/orders'
 import { after } from 'next/server'
 import { deliver } from '../../../../server/deliver'
-import { review, detail, record, summaries } from '../../../../server/followup'
+import { dashboard, review, detail, record, summaries } from '../../../../server/followup'
 import { draftMail } from '../../../../server/proofs'
 const send = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -15,6 +15,26 @@ export async function GET(req: Request) {
   if (!Number.isInteger(page) || page < 1 || page > 1000000) return send({ error: '页码无效。' }, 400)
   const db = openStore()
   try {
+    if (params.has('stats')) {
+      const days = Number(params.get('stats'))
+      if (days !== 7 && days !== 30 && days !== 90) return send({ error: '请选择日期范围。' }, 400)
+      return send(dashboard(db, days, params.get('demo') === '1'))
+    }
+    if (id && params.has('original')) {
+      const slot = params.get('original')!
+      const row = db
+        .prepare('SELECT content,ext FROM originals WHERE id=? AND slot=? AND version=?')
+        .get(id, slot, Number(params.get('version')))
+      if (!row) return send({ error: '该原稿已更新或不存在，请重新查看。' }, 404)
+      return new Response(new Uint8Array(row.content as Uint8Array), {
+        headers: {
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="' + id + '-' + slot + '.' + row.ext + '"',
+        },
+      })
+    }
     if (!id) return send(summaries(db, params.get('q') || '', params.get('state') || '', page))
     const order = detail(db, id)
     if (!order) return send({ error: '未找到采购单。' }, 404)

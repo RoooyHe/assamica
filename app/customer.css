@@ -1,0 +1,178 @@
+.clientLinks,
+.buyerActions,
+.fileRow,
+.buyerEvents > div,
+.buyerCard h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.clientLinks button {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.clientLinks button:first-child {
+  border-right: 1px solid #deded6;
+  padding-right: 14px;
+}
+.client,
+.client form,
+.client label,
+.planCode,
+.ticket,
+.buyerCard,
+.ticket label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.client {
+  gap: 16px;
+  font-size: 14px;
+}
+.client h3 {
+  font-size: 16px;
+}
+.client button,
+.planCode button,
+.ticket button {
+  font-size: 14px;
+  gap: 6px;
+}
+.client button:not(.primary),
+.planCode button,
+.ticket button {
+  color: var(--green);
+  padding: 5px 0;
+}
+.client svg,
+.planCode svg,
+.ticket svg {
+  width: 16px;
+  height: 16px;
+}
+.client input,
+.ticket input,
+.planCode input {
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
+}
+.ticket input {
+  font: 13px monospace;
+}
+.planCode,
+.ticket,
+.buyerCard {
+  padding: 16px;
+  border-radius: 14px;
+  background: #f3f6f1;
+}
+.buyerCard h3 {
+  font-size: 20px;
+  color: var(--green);
+}
+.buyerCard h3 span {
+  font-size: 13px;
+  background: white;
+  border-radius: 14px;
+  padding: 5px 10px;
+}
+.client small,
+.planCode small {
+  color: #5a6d63;
+  font-size: 12px;
+  display: block;
+}
+.client .muted,
+.ticket .muted {
+  margin: 0;
+}
+.buyerEvents {
+  border-left: 1px solid #b3c7bb;
+  padding-left: 16px;
+}
+.buyerEvents > div {
+  position: relative;
+  padding: 5px 0;
+}
+.buyerEvents > div:before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  background: #57806b;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.fileRow {
+  border-top: 1px solid #e6e7e0;
+  padding-top: 12px;
+}
+.fileRow small {
+  margin-top: 5px;
+}
+.planCode {
+  text-align: center;
+}
+.planCode canvas {
+  margin: auto;
+  width: 175px !important;
+  height: 175px !important;
+  border-radius: 8px;
+}
+.client .primary {
+  justify-content: center;
+}
+@media (max-width: 1200px) {
+  .clientLinks .plans svg {
+    display: none;
+  }
+  .clientLinks {
+    gap: 8px;
+  }
+  .clientLinks button:first-child {
+    padding-right: 8px;
+  }
+  .clientLinks button {
+    font-size: 13px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1160px) {
+  header nav {
+    left: 50%;
+    gap: 8px;
+  }
+  header nav button:not(:last-child)::after {
+    width: 12px;
+    margin: 0 4px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+}
+@media (max-width: 400px) {
+  header .brand {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .clientLinks button {
+    font-size: 12px;
+  }
+  .ticket {
+    padding: 9px;
+  }
+  .ticket input {
+    font-size: 12px;
+  }
+}
+.buyerCard summary {
+  font-size: 13px;
+  cursor: pointer;
+  color: #466459;
+}
+.buyerCard input {
+  margin: 8px 0;
+  font: 12px monospace;
+}

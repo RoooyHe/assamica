@@ -3,6 +3,7 @@ import { Approval, type Decision } from './Approval'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Search, RotateCw, X, Download, Check, ChevronRight } from 'lucide-react'
 import { type OrderPage, type State, type Detail, states, mailLabels } from '../../lib/followup'
+import { slotNames, type Original } from '../../lib/customer'
 import { money } from '../../lib/catalog'
 import './orders.css'
 
@@ -114,14 +115,19 @@ export default function Orders({ token }: { token: string }) {
       note('跟进记录已保存。')
     })
   }
-  function download() {
+  function download(original?: Original) {
     if (!order) return
     run(async () => {
-      const response = await request('?download=1&id=' + encodeURIComponent(order.id))
+      const response = await request(
+        '?id=' +
+          encodeURIComponent(order.id) +
+          (original ? '&original=' + original.slot + '&version=' + original.version : '&download=1'),
+      )
       const url = URL.createObjectURL(await response.blob()),
         a = document.createElement('a')
       a.href = url
-      a.download = order.id + '.eml'
+      a.download =
+        order.id + (original ? '-' + original.slot + '-v' + original.version + '.' + original.ext : '.eml')
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 30000)
     })
@@ -194,6 +200,7 @@ export default function Orders({ token }: { token: string }) {
               {row.origin} · {row.year} {row.process}
               <small>
                 {row.form} · {row.pack} · {row.quantity} 套{row.approval && ' · 打样' + row.approval}
+                {row.originalCount > 0 && ' · 原稿 ' + row.originalCount + ' 份'}
               </small>
             </span>
             <b>{money(row.total)}</b>
@@ -265,8 +272,20 @@ export default function Orders({ token }: { token: string }) {
                     </a>
                   ))}
                 </div>
+                {order.originals.length > 0 && (
+                  <div className="sources">
+                    <h3>客户印刷原稿</h3>
+                    <p className="sub">原文件未经修改，请核对版本、尺寸和印刷适用性。</p>
+                    {order.originals.map((o) => (
+                      <button key={o.slot} disabled={busy} onClick={() => download(o)}>
+                        <Download />
+                        {slotNames[o.slot]} · v{o.version} · {o.width} × {o.height} · {o.ext.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <pre>{order.body}</pre>
-                <button className="secondary" disabled={busy} onClick={download}>
+                <button className="secondary" disabled={busy} onClick={() => download()}>
                   <Download />
                   下载采购邮件草稿
                 </button>
