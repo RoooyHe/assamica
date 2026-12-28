@@ -28,5 +28,13 @@ export function initAuth(db: DatabaseSync) {
       created INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS sessionsExpiry ON sessions(expires);
+    CREATE TABLE IF NOT EXISTS userPlans (
+      id TEXT PRIMARY KEY,
+      userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      updated INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS userPlansByUser ON userPlans(userId,updated);
   `)
 }

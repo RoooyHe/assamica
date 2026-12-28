@@ -30,6 +30,7 @@ function previous(): Ticket[] {
 }
 export default function Customer({ initial }: { initial: Ticket | null }) {
   const [saved, setSaved] = useState<Ticket[]>(previous)
+  const [accountOrders, setAccountOrders] = useState<Ticket[]>([])
   const [ticket, set] = useState<Ticket>(initial ?? empty)
   const [order, show] = useState<Progress | null>(null)
   const [busy, wait] = useState(false),
@@ -130,6 +131,9 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
       fail('请完整填写单号和 32 位查询码。')
       return
     }
+    fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/orders/claim', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, tracking }),
+    }).catch(() => {})
     const existing = order?.originals.find((f) => f.slot === slot)
     if (file && (!file.size || file.size > originalLimit)) {
       fail('图片不能为空，且不能超过 12 MB。')
@@ -174,6 +178,16 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   }
   useEffect(() => {
     if (initial) void load(initial)
+  }, [])
+  useEffect(() => {
+    let cancelled = false
+    fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/orders', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.orders)) setAccountOrders(data.orders.map((item: { ticket?: Ticket }) => item.ticket).filter((item: Ticket | undefined): item is Ticket => !!item))
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [])
   // Silent refresh never moves the scroll position or races an upload/ticket switch.
   useEffect(() => {
@@ -398,6 +412,17 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
               查询订单
             </button>
           </form>
+          {!!accountOrders.length && <>
+            <h3>账号中的订单</h3>
+            {accountOrders.map((item) => (
+              <div className="buyerActions" key={'account-' + item.id}>
+                <button disabled={busy} onClick={() => load(item)}>
+                  {item.id}
+                  <ChevronRight />
+                </button>
+              </div>
+            ))}
+          </>}
           <h3>本机记住的订单</h3>
           {!saved.length && <p className="muted">暂无订单。查询后可选择记住本单。</p>}
           {saved.map((s) => (

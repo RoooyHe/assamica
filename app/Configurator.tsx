@@ -80,7 +80,7 @@ import './editor.css'
 
 const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
 const storageKey = 'assamica:designs:v1'
-type Saved = { draft: Draft; time: string }
+type Saved = { id?: string; draft: Draft; time: string }
 type Receipt = Ticket & { status: string; draft?: string }
 const blank = { name: '', address: '', date: '', note: '' }
 
@@ -352,7 +352,8 @@ export default function Configurator({
     [step, setStep] = useState(0),
     [view, show] = useState<View>(selection?.view ?? 'all')
   const [notice, tell] = useState(''),
-    [saved, setSaved] = useState<Saved[]>([])
+    [saved, setSaved] = useState<Saved[]>([]),
+    [accountUser, setAccountUser] = useState(false)
   const [contact, setContact] = useState<Contact>(selection?.contact ?? blank),
     [busy, wait] = useState(false)
   const [receipt, done] = useState<Receipt | null>(null),
@@ -507,10 +508,41 @@ export default function Configurator({
     </div>
   )
   useEffect(() => {
+    let cancelled = false
+    let local: Saved[] = []
     try {
       const data = JSON.parse(localStorage.getItem(storageKey) || '[]')
-      setSaved(data.filter((p: Saved) => configSchema.safeParse(active(p.draft)).success))
+      local = data.filter((p: Saved) => configSchema.safeParse(active(p.draft)).success)
     } catch {}
+    setSaved(local)
+    fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/auth/session', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then(async (session) => {
+        if (!session?.user || cancelled) return
+        const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/plans', { cache: 'no-store' })
+        if (!response.ok || cancelled) return
+        const data = await response.json()
+        let plans: Saved[] = Array.isArray(data.plans) ? data.plans : []
+        if (local.length) {
+          const known = new Set(plans.map((item) => JSON.stringify(item.draft)))
+          let migrated = true
+          for (const item of local) {
+            if (known.has(JSON.stringify(item.draft))) continue
+            const savedResponse = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/plans', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: item.draft }),
+            })
+            if (!savedResponse.ok) migrated = false
+            else known.add(JSON.stringify(item.draft))
+          }
+          const refreshed = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/plans', { cache: 'no-store' })
+          if (refreshed.ok) plans = (await refreshed.json()).plans
+          if (migrated) localStorage.removeItem(storageKey)
+        }
+        setAccountUser(true)
+        setSaved(plans)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [])
   useEffect(() => {
     if (modal && !dialog.current?.open) dialog.current?.showModal()
@@ -736,7 +768,29 @@ export default function Configurator({
       </div>
     </div>
   )
-  function store(next: Saved[]) {
+  async function store(next: Saved[]) {
+    if (accountUser) {
+      const added = next.length === saved.length + 1 && !next[0]?.id
+      const removed = saved.find((item) => item.id && !next.some((candidate) => candidate.id === item.id))
+      try {
+        if (added) {
+          const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/plans', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: next[0].draft }),
+          })
+          const data = await response.json()
+          if (!response.ok) throw Error(data.error || '方案保存失败。')
+          setSaved([{ ...next[0], id: data.id, time: data.time }, ...saved])
+          return
+        }
+        if (removed) {
+          const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/plans?id=' + encodeURIComponent(removed.id!), { method: 'DELETE' })
+          const data = await response.json()
+          if (!response.ok) throw Error(data.error || '方案删除失败。')
+        }
+        setSaved(next)
+      } catch (e) { report(e instanceof Error ? e.message : '方案操作失败，请重试。') }
+      return
+    }
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
       setSaved(next)
@@ -1336,8 +1390,9 @@ export default function Configurator({
         {modal === 'plans' && (
           <>
             <p className="muted">
-              保存仅存本机。生成链接会将当前设计、背景和 Logo 保存到服务器，持链接者 7
-              天内可查看，不含采购人信息。
+              {accountUser
+                ? '当前方案会保存到你的账号，可在其他设备登录后继续使用。生成链接会将设计、背景和 Logo 保存到服务器，持链接者 7 天内可查看。'
+                : '登录后方案会保存到账号。当前未登录，保存仅存本机。生成链接会将当前设计、背景和 Logo 保存到服务器，持链接者 7 天内可查看。'}
             </p>
             <button
               className="primary"

@@ -23,7 +23,7 @@ export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cw
     );
     CREATE TABLE IF NOT EXISTS orders (
       id TEXT PRIMARY KEY, intent TEXT UNIQUE, snapshot TEXT NOT NULL,
-      created INTEGER NOT NULL
+      created INTEGER NOT NULL, userId TEXT
     );
     CREATE TABLE IF NOT EXISTS buyerAccess(
       id TEXT PRIMARY KEY REFERENCES orders(id), code TEXT NOT NULL
@@ -117,6 +117,9 @@ recipient TEXT,status TEXT NOT NULL,attempts INTEGER DEFAULT 0,updated INTEGER N
         sum(stage='待审核') AS pending, sum(stage NOT IN ('已拒绝','已完成','待审核')) AS ongoing
       FROM services GROUP BY id;
   `)
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name='userId'").get())
+    db.exec('ALTER TABLE orders ADD COLUMN userId TEXT')
+  db.exec('CREATE INDEX IF NOT EXISTS ordersByUser ON orders(userId,created)')
   // Upgrade the dispatch-only view once for stores created before after-sales support.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('finishedGoods') WHERE name='recovery'").get()) db.exec(`
     BEGIN IMMEDIATE;
@@ -186,7 +189,7 @@ function access(db: DatabaseSync, id: string) {
   db.prepare('INSERT OR IGNORE INTO buyerAccess VALUES(?,?)').run(id, randomBytes(16).toString('hex'))
   return String(db.prepare('SELECT code FROM buyerAccess WHERE id=?').get(id)!.code)
 }
-export function place(db: DatabaseSync, input: unknown) {
+export function place(db: DatabaseSync, input: unknown, userId?: string) {
   const parsed = purchaseSchema.safeParse(input)
   if (!parsed.success) {
     const issue = parsed.error.issues.find((i) => i.code === 'custom' && i.path[1] === 'inquiry')
@@ -205,6 +208,7 @@ export function place(db: DatabaseSync, input: unknown) {
         return { error: '本次提交内容有变，请重新确认。', code: 409 }
       }
       const tracking = access(db, String(old.id))
+      if (userId) db.prepare('UPDATE orders SET userId=coalesce(userId,?) WHERE id=?').run(userId, String(old.id))
       db.exec('COMMIT')
       return { tracking, id: old.id, status: old.status, code: 200 }
     }
@@ -243,11 +247,12 @@ export function place(db: DatabaseSync, input: unknown) {
     const state = mailEnabled() ? 'pending' : 'preview'
     const proofs = renderProofs(config, estimate.lot, estimate.second)
     const now = Date.now()
-    db.prepare('INSERT INTO orders VALUES(?,?,?,?)').run(
+    db.prepare('INSERT INTO orders(id,intent,snapshot,created,userId) VALUES(?,?,?,?,?)').run(
       id,
       key,
       JSON.stringify({ request: parsed.data, estimate, delivery, deliveryText, sheet: enterpriseSheet(config, contact, estimate) }),
       now,
+      userId ?? null,
     )
     db.prepare('INSERT INTO proofs VALUES(?,?,?)').run(id, proofs.inner, proofs.box)
     if (proofs.second) db.prepare('INSERT INTO extraProofs VALUES(?,?)').run(id, proofs.second)

@@ -2,6 +2,7 @@ import { after } from 'next/server'
 import { deliver } from '../../../server/deliver'
 import { openStore, place } from '../../../server/orders'
 import { draftMail } from '../../../server/proofs'
+import { sessionUser } from '../../../server/auth.ts'
 
 export const runtime = 'nodejs'
 export async function POST(req: Request) {
@@ -34,9 +35,10 @@ export async function POST(req: Request) {
       return Response.json({ error: '采购单格式错误。' }, { status: 400 })
     }
   }
+  const account = sessionUser(req)
   const db = openStore()
   try {
-    const { code, ...body } = place(db, input)
+    const { code, ...body } = place(db, input, account?.id)
     if (code === 201 && 'status' in body && body.status === 'pending') after(() => deliver(String(body.id)))
     const draft =
       'status' in body && body.status === 'preview' ? await draftMail(db, String(body.id)) : undefined
