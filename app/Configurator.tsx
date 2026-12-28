@@ -75,6 +75,7 @@ import PlanCode from './PlanCode'
 import type { Ticket } from '../lib/customer'
 import './customer.css'
 import ArtEditor from './ArtEditor'
+import CardStudio from './CardStudio'
 import { orientSign, orientTitle, type Surface } from '../lib/placement'
 import { track } from '../lib/analytics'
 import './editor.css'
@@ -511,6 +512,12 @@ export default function Configurator({
         <b>{gift ? pack.gift : '不配礼盒'}</b>
         {gift && <p>{describe(gift)}</p>}
       </div>
+      {!!config.card?.quantity && (
+        <div>
+          <b>随盒贺卡 · {config.card.quantity} 张/盒</b>
+          <p>{config.card.front || '正面寄语'} · {config.card.sign || '品牌落款'} · 卡背寄语已填写</p>
+        </div>
+      )}
     </div>
   )
   const details = (
@@ -1220,6 +1227,13 @@ export default function Configurator({
                           design({ box: { ...gift, ...p } })
                           show('box')
                         }}
+                      />
+                      <CardStudio
+                        card={draft.card}
+                        change={(patch) => setDraft((currentDraft) => ({
+                          ...currentDraft,
+                          card: { ...currentDraft.card, ...patch },
+                        }))}
                       />
                     </>
                   ) : (

@@ -389,6 +389,16 @@ export const configSchema = z
     pair: z.boolean().optional(),
     // Omitted on legacy 100 g single-bag plans and historical orders.
     sachet: sachetSchema.optional(),
+    card: z
+      .object({
+        theme: z.number().int().min(0).max(7),
+        quantity: z.number().int().min(0).max(2),
+        front: z.string().trim().max(24).regex(/^[^\r\n]*$/),
+        back: z.string().trim().max(120),
+        sign: z.string().trim().max(16).regex(/^[^\r\n]*$/),
+      })
+      .strict()
+      .optional(),
     quantity: z.number().int().min(10).max(500),
   })
   .strict()
@@ -450,6 +460,13 @@ export function blankDesign() {
     secondArt: undefined as Art | undefined,
   }
 }
+export type CardDesign = {
+  theme: number
+  quantity: number
+  front: string
+  back: string
+  sign: string
+}
 export function initial(book: Catalog = defaultCatalog) {
   const loose = blankDesign()
   loose.inner = { ...loose.inner, color: 4, pattern: 4 }
@@ -457,6 +474,13 @@ export function initial(book: Catalog = defaultCatalog) {
     form: 'cake' as Form,
     lot: book.lots[0].id,
     quantity: 20,
+    card: {
+      theme: 0,
+      quantity: 1,
+      front: '今夜，同一轮月',
+      back: '愿这一盏茶替我赴约。无论相隔多远，泡一杯热茶，就当我们又坐回同一张桌旁。',
+      sign: '添茶 · 云南',
+    } satisfies CardDesign,
     cake: blankDesign(),
     loose: { ...loose, sachet: { ...defaultSachet } as Sachet | undefined },
   }
@@ -469,6 +493,7 @@ export function active(d: Draft): Config {
     form,
     lot,
     quantity,
+    ...(d.card ? { card: { ...d.card, quantity: d[form].boxed ? d.card.quantity : 0 } } : {}),
     inner: d[form].inner,
     ...(form === 'loose' && d.loose.sachet
       ? { sachet: { ...d.loose.sachet, perBox: d.loose.boxed ? d.loose.sachet.perBox : 1 } }
@@ -612,6 +637,12 @@ export function enterpriseSheet(c: Config, contact: Contact, estimate: ReturnTyp
         ...(contact.inquiry?.scope === '只换外盒' ? [] : [[pack.pack, describe(c.inner)]]),
         ...(c.secondArt && contact.inquiry?.scope !== '只换外盒'
           ? [['第二饼棉纸', describe(c.secondArt)]]
+          : []),
+        ...(c.card?.quantity
+          ? [[
+              '随盒贺卡',
+              `${c.card.quantity} 张/盒 · ${c.card.front || '正面寄语'} · 卡背寄语${c.card.sign ? ' · ' + c.card.sign : ''} · 印刷与装配另询`,
+            ]]
           : []),
       ],
     },

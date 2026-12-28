@@ -27,6 +27,7 @@ import { d12Selection } from '../lib/d12'
 import { useDelivery } from './Delivery'
 import { verdict } from '../lib/supply'
 import { track } from '../lib/analytics'
+import { sitePath } from '../lib/sitePath'
 import styles from './Storefront.module.css'
 
 const Studio = Configurator
@@ -46,8 +47,25 @@ export default function Storefront(props: Props) {
   const [scene, setScene] = useState<Occasion | null>(null)
   const [section, setSection] = useState('home')
   const recent = useRef<Launch | null>(null)
-  const { catalog } = props
+  const [catalog, setCatalog] = useState(props.catalog)
+  const [advisorOnline, setAdvisorOnline] = useState(props.advisorOnline)
   const origins = [...new Set(catalog.lots.map((l) => l.origin))]
+  useEffect(() => {
+    const refreshCatalog = () => {
+      fetch(sitePath('/api/catalog'), { cache: 'no-store' })
+        .then((response) => {
+          setAdvisorOnline(response.headers.get('X-Advisor-Enabled') === '1')
+          return response.ok ? response.json() : null
+        })
+        .then((next) => {
+          if (next?.lots) setCatalog((current) => (next.edition === current.edition ? current : next))
+        })
+        .catch(() => {})
+    }
+    refreshCatalog()
+    window.addEventListener('focus', refreshCatalog)
+    return () => window.removeEventListener('focus', refreshCatalog)
+  }, [])
   useEffect(() => {
     track('product_view')
     function navigate() {
@@ -101,7 +119,17 @@ export default function Storefront(props: Props) {
     track('advisor_start', { source: 'storefront' })
     location.hash = 'advisor'
   }
-  if (launch) return <Studio key={launch.hash} {...props} entry={launch.entry} selection={launch.selection} />
+  if (launch)
+    return (
+      <Studio
+        key={launch.hash}
+        {...props}
+        catalog={catalog}
+        advisorOnline={advisorOnline}
+        entry={launch.entry}
+        selection={launch.selection}
+      />
+    )
   return (
     <div className={styles.home} id="home">
       <div className={styles.bar}>

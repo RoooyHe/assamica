@@ -299,3 +299,122 @@
 .sheets.cake:has(canvas:nth-child(3)) canvas:last-child {
   max-width: 46%;
 }
+
+.cardStudio {
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid #d9ded6;
+  border-radius: 14px;
+  background: #fbfcf8;
+}
+.cardStudioHead,
+.cardStudioHead > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cardStudioHead h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.cardStudioHead small {
+  color: #68756b;
+  font-size: 12px;
+}
+.cardBadge {
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #1f5947;
+  background: #e5f0e8;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cardStage {
+  position: relative;
+  height: 220px;
+  margin: 12px 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 35%, #f7f3e9, #d9d5c9);
+}
+.cardStage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.cardStage canvas:active { cursor: grabbing; }
+.cardStageTools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #fffdf8dd;
+  box-shadow: 0 4px 14px #2f28151d;
+}
+.cardStageTools button {
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #355448;
+  font-size: 12px;
+}
+.cardStageTools button:hover { background: #e8f0e9; }
+.cardThemes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.cardThemes button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 3px;
+  border: 1px solid #e1e3dc;
+  border-radius: 7px;
+  color: #53645b;
+  font-size: 11px;
+}
+.cardThemes button[aria-pressed='true'] {
+  border-color: #1d5947;
+  color: #1d5947;
+  box-shadow: 0 0 0 1px #1d5947;
+}
+.cardThemes i {
+  width: 23px;
+  height: 15px;
+  border: 0;
+}
+.cardFields {
+  display: grid;
+  gap: 9px;
+  margin-top: 13px;
+}
+.cardFields label {
+  margin: 0;
+  color: #53645b;
+  font-size: 13px;
+}
+.cardFields input,
+.cardFields textarea,
+.cardFields select {
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid #d7ddd5;
+  border-radius: 7px;
+  padding: 8px 9px;
+  background: #fff;
+  font-size: 14px;
+}
+.cardFields textarea { resize: vertical; }
+@media (max-width: 740px) {
+  .cardStudio { padding: 12px; }
+  .cardStage { height: 190px; }
+  .cardStudioHead { align-items: flex-start; }
+  .cardStudioHead > div { display: block; }
+  .cardStudioHead small { display: block; margin-top: 3px; }
+}
