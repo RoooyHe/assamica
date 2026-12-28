@@ -42,7 +42,7 @@ export default function LoginPage() {
       location.assign(data.url)
     } catch (error) { setMessage(error instanceof Error ? error.message : '微信登录暂不可用。'); setWechatBusy(false) }
   }
-  return <main style={{ minHeight: '100vh', background: '#f6f4ed', display: 'grid', placeItems: 'center', padding: 24, color: '#153f33' }}>
+  return <main className="authPage" style={{ minHeight: '100dvh', background: '#f6f4ed', display: 'grid', gridTemplateRows: '1fr', placeItems: 'center', padding: 24, color: '#153f33' }}>
     <section style={{ width: 'min(100%, 430px)', background: '#fffefa', border: '1px solid #dfe7df', borderRadius: 20, padding: '36px 32px', boxShadow: '0 20px 60px #153f3312' }}>
       <a href={sitePath('/')} style={{ color: '#153f33', textDecoration: 'none', fontFamily: 'serif', fontSize: 24 }}>{brandName}</a>
       <div style={{ marginTop: 34, display: 'flex', alignItems: 'center', gap: 10 }}><LockKeyhole size={20} /><h1 style={{ margin: 0, fontSize: 26 }}>登录与注册</h1></div>
