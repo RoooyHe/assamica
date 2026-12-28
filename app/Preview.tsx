@@ -64,6 +64,7 @@ export default function Preview({
   const [sleeve, setSleeve] = useState(false)
   const [unwrapped, unwrap] = useState(false)
   const [override, overrideSecond] = useState<boolean | null>(null)
+  const cardSelected = cardPreview && !!config.gift
   useEffect(() => {
     unwrap(false)
     overrideSecond(null)
@@ -104,7 +105,7 @@ export default function Preview({
       engine.current?.dispose()
       engine.current = null
     }
-  }, [])
+  }, [cardSelected])
   useEffect(() => {
     const current = canvas.current
     function fallback(e: Event) {
@@ -172,7 +173,6 @@ export default function Preview({
     ['flat', '平面稿'],
     ...(config.gift ? [['card', '随盒贺卡'] as [View | 'card', string]] : []),
   ]
-  const cardSelected = cardPreview && !!config.gift
   return (
     <section className={'preview' + (full ? ' full' : '')} aria-label="包装预览">
       <div className="ambient" />
