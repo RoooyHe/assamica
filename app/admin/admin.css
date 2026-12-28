@@ -711,3 +711,124 @@
 .benchmarkGrid a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 .promotionChecklist ol { margin: 12px 0 0; padding-left: 22px; color: #5d6e63; line-height: 1.8; }
 @media (max-width: 850px) { .promotionHero, .crmMemberIntro { grid-template-columns: 1fr; } .promotionGrid, .benchmarkGrid, .crmRoleGrid { grid-template-columns: 1fr; } .promotionSectionTitle { align-items: flex-start; flex-direction: column; } }
+
+/* Workbench shell */
+.factory {
+  --green: #176047;
+  --ink: #172c24;
+  --quiet: #6b7970;
+  --edge: #dfe7e0;
+  --soft: #f1f6f1;
+  background: #f5f7f5;
+  color: var(--ink);
+}
+.factory .factoryBar {
+  height: 72px;
+  padding: 0 clamp(20px, 3.4vw, 52px);
+  background: rgb(255 255 255 / 92%);
+  border-bottom: 1px solid var(--edge);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(16px);
+}
+.factory .wordmark { gap: 14px; letter-spacing: 0; color: var(--ink); }
+.factory .wordmark > .brand { gap: 8px; color: var(--green); font: 650 18px/1.1 'Microsoft YaHei', sans-serif; letter-spacing: .08em; }
+.factory .wordmark > .brand svg { width: 30px; height: 30px; }
+.factory .wordmark > span { border-left: 1px solid #d4ddd5; padding: 2px 0 2px 15px; margin: 0; color: var(--quiet); font-size: 11px; letter-spacing: .12em; }
+.factoryBarActions { display: flex; align-items: center; gap: 24px; }
+.systemState { display: inline-flex; align-items: center; gap: 7px; color: #557064; font-size: 12px; }
+.systemState i { width: 7px; height: 7px; border-radius: 50%; background: #2d9b67; box-shadow: 0 0 0 4px #2d9b6718; }
+.factoryBarActions a { font-size: 13px; color: var(--green); }
+.factoryBarActions a svg { width: 15px; height: 15px; }
+.factoryShell { display: grid; grid-template-columns: 238px minmax(0, 1fr); min-height: calc(100dvh - 72px); }
+.factorySidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px 14px 20px;
+  background: #fbfcfb;
+  border-right: 1px solid var(--edge);
+  position: sticky;
+  top: 72px;
+  height: calc(100dvh - 72px);
+  overflow-y: auto;
+}
+.sidebarHeading { padding: 0 12px; color: #8a978e; font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.sidebarGroup { display: grid; gap: 4px; }
+.sidebarGroup > small { padding: 0 12px 7px; color: #98a39a; font-size: 11px; letter-spacing: .08em; }
+.sidebarGroup button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  min-height: 40px;
+  width: 100%;
+  padding: 0 12px;
+  color: #64736a;
+  border-radius: 9px;
+  font-size: 13px;
+  text-align: left;
+}
+.sidebarGroup button svg { width: 17px; height: 17px; color: #829087; }
+.sidebarGroup button:hover { color: var(--green); background: #eef5ef; }
+.sidebarGroup button.active { color: var(--green); background: #e7f2e9; font-weight: 650; }
+.sidebarGroup button.active svg { color: var(--green); }
+.sidebarFooter { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 12px 0; border-top: 1px solid #edf1ed; color: #8a978e; font-size: 11px; }
+.sidebarDot { width: 6px; height: 6px; border-radius: 50%; background: #2d9b67; }
+.factoryMain { min-width: 0; }
+.factory .factoryBody { width: min(100%, 1440px); margin: 0; padding: clamp(28px, 4vw, 54px) clamp(22px, 4vw, 62px) 90px; }
+.factory .headRow { align-items: flex-start; gap: 24px; }
+.pageHeading { min-width: 0; }
+.breadcrumb { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; color: #94a096; font-size: 12px; }
+.breadcrumb span { color: #c4ccc5; }
+.factory .headRow h1 { margin: 0; font-size: clamp(25px, 2.4vw, 34px); letter-spacing: -.025em; }
+.factory .headRow .sub { max-width: 720px; margin-top: 10px; }
+.factory .headRow .btns { flex-shrink: 0; padding-top: 25px; }
+.factory .headRow .btns button:not(.primary) { min-height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; color: #5f7066; }
+.factory .headRow .btns .primary { box-shadow: 0 5px 14px #1760471c; }
+.mobileTabs { display: none; }
+.factory .pricing,
+.factory .scrollTable,
+.factory .metricTotals,
+.factory .metrics > section,
+.factory .earnings,
+.factory .trend,
+.factory .metricSplit > section {
+  border-color: var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 7px 20px rgb(32 59 43 / 4%);
+}
+.factory .pricing { max-width: 900px; padding: clamp(22px, 3vw, 34px); margin-top: 28px; }
+.factory .pricing h3 { font-size: 17px; letter-spacing: -.01em; }
+.factory .scrollTable { box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory table th { background: #f4f7f4; }
+.factory [role='status'], .factory [role='alert'] { border: 1px solid transparent; border-radius: 10px; box-shadow: 0 5px 14px rgb(32 59 43 / 3%); }
+.factory [role='status'] { border-color: #cfe5d4; }
+.factory [role='alert'] { border-color: #f1d0bb; }
+.factory dialog { border: 1px solid var(--edge); border-radius: 18px; box-shadow: 0 24px 70px rgb(21 47 34 / 22%); }
+.factory dialog::backdrop { background: rgb(17 36 28 / 42%); backdrop-filter: blur(3px); }
+.factory button:focus-visible, .factory a:focus-visible, .factory input:focus-visible, .factory select:focus-visible, .factory textarea:focus-visible { outline: 3px solid #7cc49b; outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .factoryShell { display: block; }
+  .factorySidebar { position: sticky; top: 72px; z-index: 8; height: auto; display: flex; flex-direction: row; gap: 8px; padding: 10px 18px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--edge); box-shadow: 0 4px 14px rgb(32 59 43 / 5%); }
+  .sidebarHeading, .sidebarGroup > small, .sidebarFooter { display: none; }
+  .sidebarGroup { display: flex; gap: 5px; flex-shrink: 0; }
+  .sidebarGroup + .sidebarGroup { padding-left: 8px; border-left: 1px solid var(--edge); }
+  .sidebarGroup button { width: auto; min-height: 36px; padding: 0 11px; white-space: nowrap; }
+  .factory .factoryBody { padding-top: 30px; }
+}
+@media (max-width: 620px) {
+  .factory .factoryBar { height: 62px; }
+  .factory .factoryBarActions { gap: 12px; }
+  .factory .factoryBarActions .systemState { display: none; }
+  .factory .wordmark > .brand { font-size: 15px; }
+  .factory .wordmark > .brand svg { width: 26px; height: 26px; }
+  .factorySidebar { top: 62px; }
+  .factory .factoryBody { padding: 24px 15px 60px; }
+  .factory .headRow { display: grid; gap: 12px; }
+  .factory .headRow .btns { padding-top: 0; }
+  .factory .headRow .btns .primary { margin-left: auto; }
+  .factory .fields { grid-template-columns: 1fr; }
+}

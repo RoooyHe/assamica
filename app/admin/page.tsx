@@ -33,6 +33,33 @@ import { sitePath } from '../../lib/sitePath'
 
 type Fees = Catalog['fees']
 const inFen = (v: string) => Math.round(Number(v) * 100)
+const adminTabs = [
+  '商品批次',
+  '费用规则',
+  '采购订单',
+  '包装模板',
+  '经营看板',
+  'AI 设置',
+  '供货与交期',
+  '客户经营',
+  '效率对照',
+] as const
+const adminGroups = [
+  { label: '目录管理', tabs: [0, 1, 3] },
+  { label: '业务运营', tabs: [2, 4, 6, 7, 8] },
+  { label: '系统设置', tabs: [5] },
+] as const
+const tabIcons = [
+  Layers3,
+  Settings2,
+  ClipboardList,
+  Palette,
+  ChartNoAxesCombined,
+  Sparkles,
+  Truck,
+  UsersRound,
+  ClipboardCheck,
+] as const
 function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
   return (
     <form
@@ -168,14 +195,18 @@ export default function Admin() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
   const top = (
-    <div className="factoryBar">
+    <header className="factoryBar">
       <div className="wordmark">
-        <Brand /> <span>厂家工作台</span>
+        <Brand />
+        <span>厂家工作台</span>
       </div>
-      <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#studio'} target="_blank" rel="noreferrer">
-        查看选配器 <ArrowUpRight />
-      </a>
-    </div>
+      <div className="factoryBarActions">
+        <span className="systemState"><i />系统在线</span>
+        <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#studio'} target="_blank" rel="noreferrer">
+          查看选配器 <ArrowUpRight />
+        </a>
+      </div>
+    </header>
   )
   if (!book || !base)
     return (
@@ -270,24 +301,43 @@ export default function Admin() {
   return (
     <div className="factory">
       {top}
-      <div className="factoryBody">
-        <div className="headRow">
-          <div>
-            <h1>
-              {
-                [
-                  '商品与价格',
-                  '商品与价格',
-                  '采购订单',
-                  '包装模板',
-                  '经营看板',
-                  'AI 采购顾问',
-                  '供货与交期',
-                  '客户经营',
-                  '效率对照',
-                ][tab]
-              }
-            </h1>
+      <div className="factoryShell">
+        <aside className="factorySidebar" aria-label="工作台导航">
+          <div className="sidebarHeading">工作台</div>
+          {adminGroups.map((group) => (
+            <div className="sidebarGroup" key={group.label}>
+              <small>{group.label}</small>
+              {group.tabs.map((i) => {
+                const Icon = tabIcons[i]
+                return (
+                  <button
+                    key={adminTabs[i]}
+                    className={tab === i ? 'active' : ''}
+                    aria-current={tab === i ? 'page' : undefined}
+                    onClick={() => {
+                      switchTab(i)
+                      note('')
+                      fail('')
+                    }}
+                  >
+                    <Icon />
+                    <span>{adminTabs[i]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+          <div className="sidebarFooter">
+            <span className="sidebarDot" />
+            {mode === 'local' ? '本机开发模式' : '生产管理环境'}
+          </div>
+        </aside>
+        <main className="factoryMain">
+          <div className="factoryBody">
+            <div className="headRow">
+              <div className="pageHeading">
+                <div className="breadcrumb">厂家工作台 <span>/</span> {adminTabs[tab]}</div>
+                <h1>{adminTabs[tab]}</h1>
             <p className="sub">
               {mode === 'local' ? '本机开发模式' : '厂家管理'} ·{' '}
               {tab === 6
@@ -316,36 +366,12 @@ export default function Admin() {
             </Button>
           </div>
         </div>
-        <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期', '客户经营', '效率对照'].map(
-            (label, i) => (
-              <button
-                key={label}
-                aria-pressed={tab === i}
-                onClick={() => {
-                  switchTab(i)
-                  note('')
-                  fail('')
-                }}
-              >
-                {
-                  [
-                    <Layers3 key="tea" />,
-                    <Settings2 key="pricing" />,
-                    <ClipboardList key="orders" />,
-                    <Palette key="design" />,
-                    <ChartNoAxesCombined key="metrics" />,
-                    <Sparkles key="advisor" />,
-                    <Truck key="supply" />,
-                    <UsersRound key="crm" />,
-                    <ClipboardCheck key="efficiency" />,
-                  ][i]
-                }
-                {label}
-              </button>
-            ),
-          )}
-        </div>
+          <div className="mobileTabs" aria-label="工作台导航">
+            {adminTabs.map((label, i) => {
+              const Icon = tabIcons[i]
+              return <button key={label} aria-pressed={tab === i} onClick={() => switchTab(i)}><Icon />{label}</button>
+            })}
+          </div>
         {!edit && notices}
         {tab === 5 && <AdvisorSettings token={key.current} />}
         {tab === 6 && <SupplySettings key={base.edition} book={base} token={key.current} />}
@@ -364,6 +390,8 @@ export default function Admin() {
             save={(next) => stage({ ...book, fees: next })}
           />
         </div>
+          </div>
+        </main>
       </div>
       <dialog
         ref={dlg}
