@@ -1,5 +1,5 @@
 import { handleAccess } from '../../../../server/admin'
-import { current, publish } from '../../../../server/catalog'
+import { current, publish, revisions } from '../../../../server/catalog'
 import { openStore } from '../../../../server/orders'
 
 export function GET(req: Request) {
@@ -7,6 +7,11 @@ export function GET(req: Request) {
   if (denied) return denied
   const db = openStore()
   try {
+    if (new URL(req.url).searchParams.has('history'))
+      return Response.json(
+        { revisions: revisions(db) },
+        { headers: { 'Cache-Control': 'private, no-store' } },
+      )
     return Response.json(
       { book: current(db), local: !process.env.ASSAMICA_ADMIN_KEY },
       { headers: { 'Cache-Control': 'no-store' } },

@@ -6,271 +6,29 @@ import AdvisorSettings from './AdvisorSettings'
 import SupplySettings from './SupplySettings'
 import Styles from './Styles'
 import Orders from './Orders'
-import { ClipboardList } from 'lucide-react'
+import Products from './Products'
+import FormField from './FormField'
+import { feeKeys, feeNames, feeValue, lotChanges, type Revision } from './diff'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
   ChartNoAxesCombined,
   Palette,
-  Plus,
-  Search,
-  X,
-  PenLine,
   Settings2,
   Sparkles,
   Truck,
   Layers3,
   LockKeyhole,
   ArrowRight,
+  X,
+  ClipboardList,
 } from 'lucide-react'
-import {
-  type Catalog,
-  type Lot,
-  defaultCatalog,
-  lotSchema,
-  catalogSchema,
-  money,
-  processes,
-  lotRegion,
-  lotVillage,
-  lotSpecies,
-  regions,
-  villages,
-  species,
-} from '../../lib/catalog'
+import { type Catalog, catalogSchema } from '../../lib/catalog'
 import { sitePath } from '../../lib/sitePath'
 
 type Fees = Catalog['fees']
-const feeNames = {
-  cake: '棉纸印刷',
-  loose: '独立袋印刷（每包）',
-  gift: '单饼或散茶礼盒含内托',
-  doubleGift: '双饼礼盒含内托',
-  linen: '布纹纸升级',
-  pearl: '珠光纸升级',
-  setup: '制版费',
-  foil: '标题烫金',
-  threshold: '折扣起点',
-  percent: '折后茶价',
-}
-const keys = Object.keys(feeNames) as (keyof Fees)[]
 const inFen = (v: string) => Math.round(Number(v) * 100)
-const range = (s: string) => s.split(' ')[0].split('–')
-function fresh(): Lot {
-  return {
-    ...defaultCatalog.lots[0],
-    id: 'LOT-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
-    origin: '',
-    year: new Date().getFullYear(),
-    cake: 0,
-    loose: 0,
-  }
-}
-function FormField({
-  label,
-  name,
-  value,
-  min = 0,
-  max = 100000,
-  decimal = false,
-}: {
-  label: string
-  name: string
-  value: number | string
-  min?: number
-  max?: number
-  decimal?: boolean
-}) {
-  return (
-    <label>
-      {label}
-      <input
-        name={name}
-        type="number"
-        required
-        min={min}
-        max={max}
-        step={decimal ? '0.01' : '1'}
-        defaultValue={value}
-      />
-    </label>
-  )
-}
-function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
-  const [err, setError] = useState('')
-  const [low, high] = range(row.altitude),
-    [young, old] = range(row.age)
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        const data = new FormData(e.currentTarget),
-          v = (k: string) => String(data.get(k)).trim()
-        const result = lotSchema.safeParse({
-          ...row,
-          profile: ['productName', 'description', 'specs', 'source', 'sourceUrl', 'capabilities', 'verified'].some((k) =>
-            data.get(k),
-          )
-            ? {
-                name: v('productName'),
-                description: v('description'),
-                specs: v('specs'),
-                source: v('source'),
-                url: v('sourceUrl') || undefined,
-                capabilities: v('capabilities')
-                  .split(/[,，、]/)
-                  .map((item) => item.trim())
-                  .filter(Boolean),
-                verified: data.has('verified'),
-              }
-            : undefined,
-          origin: v('origin'),
-          region: v('region'),
-          village: v('village'),
-          species: v('species'),
-          marketFactor: Number(v('marketFactor')) || 1,
-          process: v('process'),
-          year: Number(v('year')),
-          cake: inFen(v('cake')),
-          loose: inFen(v('loose')),
-          altitude: v('low') + '–' + v('high') + ' m',
-          age: v('young') + '–' + v('old') + ' 年',
-        })
-        if (!result.success) {
-          setError(
-            result.error.issues.some((i) => i.path[0] === 'profile')
-              ? '请补齐茶款名称、说明、规格和资料出处。公开链接须为 HTTPS，不能包含登录信息。'
-              : '请检查产地、年份和价格，区间下限不能超过上限。',
-          )
-          return
-        }
-        onSave(result.data)
-      }}
-    >
-      <p className="sub">{row.id}</p>
-      <div className="fields">
-        <label>
-          产地
-          <input name="origin" required maxLength={6} defaultValue={row.origin} placeholder="如易武" />
-        </label>
-        <label>
-          产区
-          <select name="region" defaultValue={lotRegion(row)}>
-            {regions.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          山头 / 村寨
-          <select name="village" defaultValue={lotVillage(row)}>
-            {villages.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          树种
-          <select name="species" defaultValue={lotSpecies(row)}>
-            {species.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          工艺
-          <select name="process" defaultValue={row.process}>
-            {processes.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-        <FormField
-          name="year"
-          label="原料年份"
-          min={1900}
-          max={new Date().getFullYear()}
-          value={row.year}
-        />
-        <div />
-        <FormField name="low" label="最低海拔（米）" value={low} max={9000} />
-        <FormField name="high" label="最高海拔（米）" value={high} max={9000} />
-        <FormField name="young" label="最小树龄（年）" value={young} max={5000} />
-        <FormField name="old" label="最大树龄（年）" value={old} max={5000} />
-        <FormField name="cake" label="饼茶单价（元 / 357 g）" min={0.01} value={row.cake / 100} decimal />
-        <FormField name="loose" label="散茶单价（元 / 100 g）" min={0.01} value={row.loose / 100} decimal />
-        <FormField
-          name="marketFactor"
-          label="山头价格系数"
-          min={0.5}
-          max={5}
-          value={row.marketFactor ?? 1}
-          decimal
-        />
-      </div>
-      <h3>公开产品资料</h3>
-      <p className="sub">留空时显示示例批次。填写后随目录发布，请勿录入内部链接或客户信息。</p>
-      <div className="fields">
-        <label>
-          茶款名称
-          <input name="productName" maxLength={40} defaultValue={row.profile?.name} />
-        </label>
-        <label>
-          现有规格
-          <input
-            name="specs"
-            maxLength={80}
-            placeholder="如 357 g / 饼"
-            defaultValue={row.profile?.specs}
-          />
-        </label>
-      </div>
-      <label>
-        产品说明
-        <input name="description" maxLength={180} defaultValue={row.profile?.description} />
-      </label>
-      <label>
-        可承接范围
-        <input
-          name="capabilities"
-          maxLength={400}
-          placeholder="如外盒改版、散茶分装、新茶款研发"
-          defaultValue={row.profile?.capabilities?.join('、')}
-        />
-      </label>
-      <label>
-        资料出处
-        <input
-          name="source"
-          maxLength={120}
-          placeholder="资料名称、编号及版本日期"
-          defaultValue={row.profile?.source}
-        />
-      </label>
-      <label>
-        公开链接（选填）
-        <input
-          name="sourceUrl"
-          type="url"
-          maxLength={300}
-          placeholder="https://"
-          defaultValue={row.profile?.url}
-        />
-      </label>
-      <label className="verifyLot">
-        <input type="checkbox" name="verified" defaultChecked={row.profile?.verified} />
-        厂家已核实本批次资料
-      </label>
-      {err && <p role="alert">{err}</p>}
-      <Button className="primary">
-        <Check />
-        保存到草稿
-      </Button>
-    </form>
-  )
-}
 function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
   return (
     <form
@@ -279,7 +37,7 @@ function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
         e.preventDefault()
         const data = new FormData(e.currentTarget)
         const next = { ...fees }
-        for (const k of keys) {
+        for (const k of feeKeys) {
           const value = String(data.get(k))
           next[k] = k === 'threshold' || k === 'percent' ? Number(value) : inFen(value)
         }
@@ -291,7 +49,7 @@ function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
         每个启用的定制面收一次制版费。烫金按实际印次计费，双饼装每套含两张棉纸和一个盒盖。
       </p>
       <div className="fields">
-        {keys
+        {feeKeys
           .filter((k) => k !== 'threshold' && k !== 'percent')
           .map((k) => (
             <FormField
@@ -322,8 +80,6 @@ function PriceForm({ fees, save }: { fees: Fees; save: (v: Fees) => void }) {
 export default function Admin() {
   const [base, setBase] = useState<Catalog | null>(null),
     [book, setBook] = useState<Catalog | null>(null)
-  const [filter, select] = useState('全部状态'),
-    [query, search] = useState('')
   const [error, fail] = useState(''),
     [message, note] = useState(''),
     [busy, setBusy] = useState(false)
@@ -333,7 +89,8 @@ export default function Admin() {
   const [adminCode, setAdminCode] = useState('')
   const [emailSent, setEmailSent] = useState(false)
   const [tab, switchTab] = useState(0),
-    [edit, change] = useState<Lot | 'publish' | 'reset' | null>(null)
+    [edit, change] = useState<'publish' | 'reset' | 'history' | null>(null)
+  const [revisions, showRevisions] = useState<Revision[] | null>(null)
   const key = useRef(''),
     dlg = useRef<HTMLDialogElement>(null)
   async function request(next?: Catalog) {
@@ -392,8 +149,9 @@ export default function Admin() {
     request()
   }, [])
   useEffect(() => {
-    if (edit) dlg.current?.showModal()
-    else dlg.current?.close()
+    if (edit) {
+      if (!dlg.current?.open) dlg.current?.showModal()
+    } else dlg.current?.close()
   }, [edit])
   const dirty = JSON.stringify(base) !== JSON.stringify(book)
   useEffect(() => {
@@ -460,51 +218,44 @@ export default function Admin() {
     )
   const { lots, fees } = book
   const listed = lots.filter((l) => l.enabled).length
-  const rows = lots.filter(
-    (l) =>
-      (filter === '全部状态' || l.enabled === (filter === '在售')) &&
-      [
-        l.origin,
-        lotRegion(l),
-        lotVillage(l),
-        lotSpecies(l),
-        l.process,
-        l.id,
-        l.year,
-        l.profile?.name,
-        l.profile?.source,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  )
   const changes = lots.filter(
     (l) => JSON.stringify(l) !== JSON.stringify(base.lots.find((prev) => prev.id === l.id)),
   )
   const styleChanged = JSON.stringify(base.templates) !== JSON.stringify(book.templates)
-  const costs = keys.filter((k) => fees[k] !== base.fees[k])
+  const costs = feeKeys.filter((k) => fees[k] !== base.fees[k])
   function stage(next: Catalog) {
     if (!catalogSchema.safeParse(next).success) {
       fail('在售批次的产地、年份、工艺、海拔和树龄组合不能重复。请修改后再保存。')
-      return
+      note('')
+      return false
     }
     setBook(next)
     fail('')
-    change(null)
     note('草稿已更新。发布后才会影响客户报价。')
-  }
-  function upsert(row: Lot) {
-    const exists = lots.some((l) => l.id === row.id)
-    stage({ ...book!, lots: exists ? lots.map((l) => (l.id === row.id ? row : l)) : [row, ...lots] })
-    if (!exists) {
-      search('')
-      select('全部状态')
-    }
+    return true
   }
   function open(state: typeof edit) {
     fail('')
     note('')
     change(state)
+  }
+  async function openHistory() {
+    open('history')
+    showRevisions(null)
+    try {
+      const res = await fetch(
+        (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/admin/catalog?history=1',
+        {
+          cache: 'no-store',
+          headers: key.current ? { Authorization: 'Bearer ' + key.current } : {},
+        },
+      )
+      const data = await res.json()
+      if (!res.ok) fail(data.error || '发布记录读取失败。')
+      else showRevisions(data.revisions)
+    } catch {
+      fail('连接失败，请重试。')
+    }
   }
   const notices = (
     <>
@@ -533,11 +284,19 @@ export default function Admin() {
             </h1>
             <p className="sub">
               {mode === 'local' ? '本机开发模式' : '厂家管理'} ·{' '}
-              {tab === 6
-                ? '按已发布批次管理供货，单独保存后生效。'
-                : tab === 5
-                  ? '模型设置单独保存，无需发布商品目录。'
-                  : `当前版本 ${base.edition} · 在售 ${listed} / ${lots.length} 个批次`}
+              {tab === 6 ? (
+                '按已发布批次管理供货，单独保存后生效。'
+              ) : tab === 5 ? (
+                '模型设置单独保存，无需发布商品目录。'
+              ) : (
+                <>
+                  当前版本{' '}
+                  <button type="button" className="verLink" title="查看发布记录" onClick={openHistory}>
+                    {base.edition}
+                  </button>{' '}
+                  · 在售 {listed} / {lots.length} 个批次
+                </>
+              )}
             </p>
           </div>
           <div className="btns" hidden={tab === 2 || tab >= 4}>
@@ -582,89 +341,7 @@ export default function Admin() {
         {tab === 3 && <Styles key={base.edition} book={book} stage={stage} />}
         {tab === 2 && <Orders token={key.current} />}
         <div hidden={tab !== 0}>
-          <div className="toolbar">
-            <label className="search">
-              <Search />
-              <input
-                aria-label="搜索批次"
-                placeholder="搜索产地、年份或批次编号"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-            <label className="filter">
-              <select aria-label="筛选状态" value={filter} onChange={(e) => select(e.target.value)}>
-                <option>全部状态</option>
-                <option>在售</option>
-                <option>已下架</option>
-              </select>
-              <ChevronDown />
-            </label>
-            <button className="secondary" onClick={() => open(fresh())}>
-              <Plus />
-              新增批次
-            </button>
-          </div>
-          <div className="scrollTable">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    '批次 / 产区·山头',
-                    '树种 / 工艺',
-                    '海拔',
-                    '树龄',
-                    '饼茶 / 饼',
-                    '散茶 / 100 g',
-                    '状态',
-                    '操作',
-                  ].map((t) => (
-                    <th key={t}>{t}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((l) => (
-                  <tr key={l.id}>
-                    <td>
-                      <strong>
-                        {lotRegion(l)} · {lotVillage(l)} · {l.year}
-                      </strong>
-                      {changes.includes(l) && <em>草稿</em>}
-                      <small>
-                        {l.id} · {l.profile ? (l.profile.verified ? '已核实' : '待核实') : '示例'}
-                      </small>
-                      {l.profile && <small>{l.profile.name}</small>}
-                    </td>
-                    <td>
-                      {lotSpecies(l)} · {l.process}
-                    </td>
-                    <td>{l.altitude}</td>
-                    <td>{l.age}</td>
-                    <td>{money(l.cake)}</td>
-                    <td>{money(l.loose)}</td>
-                    <td>
-                      <span className={l.enabled ? 'sale' : 'sale off'}>
-                        {l.enabled ? '在售' : '已下架'}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="btns">
-                        <button onClick={() => open(l)}>
-                          <PenLine />
-                          编辑
-                        </button>
-                        <button onClick={() => upsert({ ...l, enabled: !l.enabled })}>
-                          {l.enabled ? '下架' : '上架'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!rows.length && <p className="nothing">没有匹配的批次</p>}
-          </div>
+          <Products book={book} base={base} stage={stage} error={error} fail={fail} />
         </div>
         <div hidden={tab !== 1}>
           <PriceForm
@@ -687,9 +364,7 @@ export default function Admin() {
               ? '核对发布内容'
               : edit === 'reset'
                 ? '放弃未发布的更改？'
-                : lots.some((l) => l.id === edit?.id)
-                  ? '编辑批次'
-                  : '新增批次'}
+                : '发布记录'}
           </h2>
           <button aria-label="关闭" disabled={busy} onClick={() => open(null)}>
             <X />
@@ -701,17 +376,34 @@ export default function Admin() {
             {!listed && <p role="alert">全部茶品将下架，客户将无法选购。</p>}
             <div className="review">
               {changes.map((l) => (
-                <p key={l.id}>
-                  {l.id} · {l.origin} {l.year} {l.process}　{money(l.cake)} / {money(l.loose)}　
-                  {l.enabled ? '在售' : '下架'}
-                </p>
+                <div key={l.id} className="reviewItem">
+                  <b>
+                    {l.id} · {l.origin} {l.year} {l.process}
+                  </b>
+                  {lotChanges(
+                    base.lots.find((prev) => prev.id === l.id),
+                    l,
+                  ).map((c) => (
+                    <small key={c.label}>
+                      {c.label}：{c.from ? c.from + ' → ' : ''}
+                      {c.to}
+                    </small>
+                  ))}
+                </div>
               ))}
-              {styleChanged && <p>包装模板 · {book.templates.map((t) => t.name).join('、')}</p>}
+              {styleChanged && (
+                <div className="reviewItem">
+                  <b>包装模板</b>
+                  <small>{book.templates.map((t) => t.name).join('、')}</small>
+                </div>
+              )}
               {costs.map((k) => (
-                <p key={k}>
-                  {feeNames[k]}　
-                  {k === 'threshold' ? fees[k] + ' 套' : k === 'percent' ? fees[k] + '%' : money(fees[k])}
-                </p>
+                <div key={k} className="reviewItem">
+                  <b>{feeNames[k]}</b>
+                  <small>
+                    {feeValue(k, base.fees[k])} → {feeValue(k, fees[k])}
+                  </small>
+                </div>
               ))}
             </div>
             <Button className="primary" disabled={busy} onClick={() => request(book)}>
@@ -729,7 +421,25 @@ export default function Admin() {
             确认放弃
           </Button>
         ) : (
-          edit && <BatchForm key={edit.id} row={edit} onSave={upsert} />
+          <>
+            <p className="sub">每次发布都会保存一条目录快照，历史采购单保留原价。</p>
+            {revisions ? (
+              <ol className="historyList">
+                {revisions.map((r) => (
+                  <li key={r.revision}>
+                    <b>{r.edition}</b>
+                    {r.edition === base.edition && <em>当前</em>}
+                    <small>
+                      {new Date(r.created).toLocaleString('zh-CN', { hour12: false })} · 在售{' '}
+                      {r.enabled} / {r.lots} 个批次
+                    </small>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              !error && <p className="sub">正在读取…</p>
+            )}
+          </>
         )}
         {edit && notices}
       </dialog>

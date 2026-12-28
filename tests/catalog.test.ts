@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, place } from '../server/orders.ts'
-import { current, publish } from '../server/catalog.ts'
+import { current, publish, revisions } from '../server/catalog.ts'
 import { initial, active, quote, letter, published, defaultCatalog } from '../lib/catalog.ts'
 
 test('烫金按实际启用面数计价，去盒后删除对应工艺及制版费', () => {
@@ -85,6 +85,29 @@ test('动态新批次、分取整、邮件快照、下架、旧单重试一致',
     assert.equal(db.prepare('SELECT body FROM mail').get()?.body, oldBody)
     const saved = message(db, String(db.prepare('SELECT id FROM mail').get()!.id))
     assert.ok(saved.html?.includes('南糯山') && saved.html.includes('¥15,093'))
+  } finally {
+    db.close()
+    rmSync(path, { recursive: true, force: true })
+  }
+})
+test('发布记录按版本倒序返回每版在售统计', () => {
+  const path = mkdtempSync(join(tmpdir(), 'assamica-history-'))
+  const db = openStore(path)
+  try {
+    const book = current(db)
+    assert.equal(revisions(db).length, 1)
+    book.lots[0].enabled = false
+    book.lots[1].cake = 13100
+    assert.equal(publish(db, book).code, 200)
+    const list = revisions(db)
+    assert.equal(list.length, 2)
+    assert.deepEqual(
+      { edition: list[0].edition, enabled: list[0].enabled, lots: list[0].lots },
+      { edition: 'v2', enabled: 35, lots: 36 },
+    )
+    assert.equal(list[1].edition, 'demo-v1')
+    assert.equal(list[1].enabled, 36)
+    assert.ok(list[0].created >= list[1].created)
   } finally {
     db.close()
     rmSync(path, { recursive: true, force: true })

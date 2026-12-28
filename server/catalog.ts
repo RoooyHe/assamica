@@ -31,6 +31,21 @@ export function current(db: DatabaseSync): Catalog {
   book.templates ??= defaultCatalog.templates
   return book
 }
+export function revisions(db: DatabaseSync) {
+  const rows = db
+    .prepare('SELECT revision, snapshot, created FROM catalogs ORDER BY revision DESC LIMIT 50')
+    .all()
+  return rows.map((row) => {
+    const book: Catalog = JSON.parse(String(row.snapshot))
+    return {
+      edition: book.edition,
+      revision: Number(row.revision),
+      created: Number(row.created),
+      lots: book.lots.length,
+      enabled: book.lots.filter((lot) => lot.enabled).length,
+    }
+  })
+}
 export function publish(db: DatabaseSync, input: unknown) {
   const parsed = catalogSchema.safeParse(input)
   if (!parsed.success)
