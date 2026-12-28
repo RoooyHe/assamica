@@ -442,6 +442,19 @@ select {
   font-weight: 400;
   line-height: 1.65;
 }
+.modeChangeNotice {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 14px;
+  padding: 11px 13px;
+  border: 1px solid #d9c49b;
+  border-radius: 10px;
+  background: #fff9eb;
+  color: #684d20;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.modeChangeNotice .field { margin-top: 4px; }
 .linked {
   gap: 6px;
   margin-top: calc(11px - var(--gap));

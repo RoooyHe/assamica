@@ -321,6 +321,12 @@ export default function Advisor({
                 </>
               )}
               <p>{[needs.mode, needs.scope, needs.flavor, needs.sampleKind, needs.reviewDate && needs.reviewDate + ' 看样'].filter(Boolean).join(' · ')}</p>
+              {research && (
+                <div className="modeChangeNotice" role="note">
+                  <b>研发询价待重新确认</b>
+                  <span>数量、包装规格和目标到货日按当前需求保留。口味、配方、茶样、报价、起订量和排期需重新确认，原有排期不能直接沿用。</span>
+                </div>
+              )}
               {!research && !pending && (needs.scope === '只换外盒' || needs.scope === '只换内包装') &&
                 <small>按整套目录估算，制版费由厂家按改版范围复核。<br /></small>}
               {(notes(needs) || contact.date) && (

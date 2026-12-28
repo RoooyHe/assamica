@@ -109,7 +109,7 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
           v = (k: string) => String(data.get(k)).trim()
         const result = lotSchema.safeParse({
           ...row,
-          profile: ['productName', 'description', 'specs', 'source', 'sourceUrl', 'verified'].some((k) =>
+          profile: ['productName', 'description', 'specs', 'source', 'sourceUrl', 'capabilities', 'verified'].some((k) =>
             data.get(k),
           )
             ? {
@@ -118,6 +118,10 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
                 specs: v('specs'),
                 source: v('source'),
                 url: v('sourceUrl') || undefined,
+                capabilities: v('capabilities')
+                  .split(/[,，、]/)
+                  .map((item) => item.trim())
+                  .filter(Boolean),
                 verified: data.has('verified'),
               }
             : undefined,
@@ -227,6 +231,15 @@ function BatchForm({ row, onSave }: { row: Lot; onSave: (row: Lot) => void }) {
         <input name="description" maxLength={180} defaultValue={row.profile?.description} />
       </label>
       <label>
+        可承接范围
+        <input
+          name="capabilities"
+          maxLength={400}
+          placeholder="如外盒改版、散茶分装、新茶款研发"
+          defaultValue={row.profile?.capabilities?.join('、')}
+        />
+      </label>
+      <label>
         资料出处
         <input
           name="source"
@@ -314,6 +327,10 @@ export default function Admin() {
     [message, note] = useState(''),
     [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<'key' | 'local' | 'login' | 'loading'>('loading')
+  const [loginMethod, setLoginMethod] = useState<'key' | 'email'>('key')
+  const [adminEmail, setAdminEmail] = useState('')
+  const [adminCode, setAdminCode] = useState('')
+  const [emailSent, setEmailSent] = useState(false)
   const [tab, switchTab] = useState(0),
     [edit, change] = useState<Lot | 'publish' | 'reset' | null>(null)
   const key = useRef(''),
@@ -352,6 +369,24 @@ export default function Admin() {
       setBusy(false)
     }
   }
+  async function emailLogin() {
+    setBusy(true)
+    fail('')
+    try {
+      if (!emailSent) {
+        const res = await fetch('/api/auth/request-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail }) })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || '验证码发送失败。')
+        setEmailSent(true)
+        note(data.devCode ? `开发验证码：${data.devCode}` : '验证码已发送，请查收邮件。')
+      } else {
+        const res = await fetch('/api/auth/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail, code: adminCode }) })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || '登录失败。')
+        await request()
+      }
+    } catch (e) { fail(e instanceof Error ? e.message : '登录失败。') } finally { setBusy(false) }
+  }
   useEffect(() => {
     request()
   }, [])
@@ -387,8 +422,11 @@ export default function Admin() {
           className="login"
           onSubmit={(e) => {
             e.preventDefault()
-            key.current = String(new FormData(e.currentTarget).get('key'))
-            request()
+            if (loginMethod === 'email') emailLogin()
+            else {
+              key.current = String(new FormData(e.currentTarget).get('key'))
+              request()
+            }
           }}
         >
           {mode === 'loading' ? (
@@ -399,10 +437,17 @@ export default function Admin() {
                 <LockKeyhole />
                 <h2>厂家登录</h2>
               </div>
-              <label>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <button type="button" aria-pressed={loginMethod === 'key'} className={loginMethod === 'key' ? 'active' : ''} onClick={() => { setLoginMethod('key'); setEmailSent(false) }}>管理密钥</button>
+                <button type="button" aria-pressed={loginMethod === 'email'} className={loginMethod === 'email' ? 'active' : ''} onClick={() => setLoginMethod('email')}>邮箱验证码</button>
+              </div>
+              {loginMethod === 'key' ? <label>
                 管理密钥
                 <input autoComplete="current-password" type="password" name="key" required />
-              </label>
+              </label> : <>
+                <label>管理员邮箱<input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@company.com" /></label>
+                {emailSent && <label>6 位验证码<input inputMode="numeric" pattern="[0-9]{6}" required value={adminCode} onChange={(e) => setAdminCode(e.target.value)} /></label>}
+              </>}
               {error && <p role="alert">{error}</p>}
               <Button className="primary" disabled={busy}>
                 进入后台 <ArrowRight />

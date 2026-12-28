@@ -293,6 +293,11 @@ export function parseLocal(raw: string, book: Catalog, now = today(), ask = '', 
   const brand = raw.match(/(?:品牌名(?:称)?|品牌叫|品牌是)(?:叫|是|为)?[：:\s“「"]*([\p{L}\p{N}·]{1,20})/u)
   if (brand) p.brand = '品牌 ' + brand[1]
   if (/不用贴牌|不要贴牌|无需贴牌|不贴牌/.test(s)) p.brand = '无需贴牌'
+  if (/标识文件|logo文件|品牌文件/.test(s)) {
+    if (/已确认|可印刷|确认可用/.test(s)) p.labelStatus = '已确认可印刷'
+    else if (/已上传|已提交|待审核/.test(s)) p.labelStatus = '已上传待审核'
+    else if (/待提供|未提供|没有/.test(s)) p.labelStatus = '待提供'
+  }
   if (/现有茶款|现款|现成茶|沿用原|原茶款|(?:只|仅)(?:换|改|更换)(?:内|外|包装)|换包装|茶款不变/.test(s)) p.mode = '现款换包装'
   if (/开发新茶|新茶款|新配方|研发|重新拼配|定制茶款/.test(s) && !/不(?:用|要|需要)?开发/.test(s)) p.mode = '开发新茶款'
   if (/外盒|外包装/.test(s) && (p.mode || ask.includes('包装范围'))) p.scope = '只换外盒'

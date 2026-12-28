@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   Layers,
   PackageOpen,
+  LogIn,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import { categorySource } from '../lib/product'
 import { money, purchaseUnit, materials, type Catalog } from '../lib/catalog'
 import { guide, occasions, type Brief, type Occasion } from '../lib/guide'
 import type { Selection } from '../lib/advisor'
+import { d12Selection } from '../lib/d12'
 import { useDelivery } from './Delivery'
 import { verdict } from '../lib/supply'
 import styles from './Storefront.module.css'
@@ -109,6 +111,10 @@ export default function Storefront(props: Props) {
             ))}
           </div>
           <div className={styles.tools}>
+            <a href="/login">
+              <LogIn />
+              邮箱登录
+            </a>
             <a href="#customer">
               <ClipboardList />
               我的订单
@@ -253,6 +259,14 @@ export default function Storefront(props: Props) {
                   <p>{desc}</p>
                 </div>
               ))}
+            </div>
+            <div className={styles.d12Case}>
+              <div>
+                <span className={styles.caseTag}>D12 演示案例 · 模拟数据</span>
+                <h3>500 盒自有品牌茶礼询价</h3>
+                <p>预置昆明收货、每盒 10 袋、每袋 5 克和包装样要求。示例会保留资料阶段与来源，正式询价前仍需厂家核实。</p>
+              </div>
+              <button onClick={() => enter(d12Selection(catalog))}>载入演示案例 <ArrowRight /></button>
             </div>
           </div>
         </section>

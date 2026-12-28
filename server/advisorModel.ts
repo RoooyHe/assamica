@@ -13,7 +13,7 @@ export async function extractIntent({ url, key, model }: ModelConfig, data: Cont
     '排版统一写入 layout。reset 为重置排版，horizontal 只控制标题，signHorizontal 只控制落款，横排用 true，竖排用 false。落款改横排只输出 {"layout":{"signHorizontal":true}}，标题横排、落款竖排输出 {"layout":{"horizontal":true,"signHorizontal":false}}。切换方向不得修改原文。' +
     'layout 内的 title、sign、logo 分别为标题、落款、已有标志的调整。x 和 y 是从左上角起的百分比位置，scale 是大小百分比。dx、dy、dScale 是变化的百分点，向右向下放大为正，移动一点为 5，缩放一点为 10。未指明元素时参考上次编辑，否则默认标题。' +
     '例如盒面标题改成山海，横排，放大一点，往上移，落款缩小到80%，输出 {"surface":"box","title":"山海","layout":{"horizontal":true,"title":{"dScale":10,"dy":-5},"sign":{"scale":80}}}。' +
-    'mode 区分现款换包装和开发新茶款，scope 是包装范围，flavor 为研发口味。sample 表示打样或寄样，sampleKind 为包装样、茶样或成品样，reviewDate 是约定看样日，date 仅为到货日。brand 为品牌要求，city 为收货城市，purpose 为用途。每盒10袋改为8袋只改 perBox 为 8。用户选推荐时 option 为从 1 开始的编号。不得输出价格、结论或任意代码。字段约束如下。' +
+    'mode 区分现款换包装和开发新茶款，scope 是包装范围，flavor 为研发口味。sample 表示打样或寄样，sampleKind 为包装样、茶样或成品样，reviewDate 是约定看样日，date 仅为到货日。brand 为品牌要求，labelStatus 为品牌标识文件状态，只能是待提供、已上传待审核或已确认可印刷，city 为收货城市，purpose 为用途。每盒10袋改为8袋只改 perBox 为 8。用户选推荐时 option 为从 1 开始的编号。不得输出价格、结论或任意代码。字段约束如下。' +
     JSON.stringify(z.toJSONSchema(intentSchema))
   try {
     const response = await fetch(url, {

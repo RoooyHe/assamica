@@ -615,6 +615,15 @@ export function enterpriseSheet(c: Config, contact: Contact, estimate: ReturnTyp
           : []),
       ],
     },
+    ...(contact.inquiry?.timeline?.length
+      ? [{
+          title: '询价资料时间线',
+          rows: contact.inquiry.timeline.map((event) => [
+            `阶段 ${event.stage} · ${event.source} · ${event.field}`,
+            [event.value, event.unit].filter(Boolean).join(' · '),
+          ]),
+        }]
+      : []),
     {
       title: '供方确认与下一步',
       rows: [

@@ -30,6 +30,7 @@ export const profileSchema = z
         return !u.username && !u.password
       })
       .optional(),
+    capabilities: z.array(line.max(40)).max(10).optional(),
     verified: z.boolean(),
   })
   .strict()
@@ -43,6 +44,7 @@ export function product(lot: Lot) {
     specs: p?.specs ?? `示例规格 · ${speciesOf(lot)} · 357 g 茶饼`,
     source: p?.source ?? 'Assamica 示例目录，未提供批次凭据',
     status: p ? (p.verified ? '厂家已核实' : '待厂家核实') : '示例批次',
+    capabilities: p?.capabilities ?? [],
     url: p?.url,
   }
 }
@@ -53,6 +55,7 @@ export function productRows(lot: Lot, label = '茶品') {
     [label, p.name + ' · ' + lot.id],
     ['现有规格', p.specs],
     ['产品说明', p.description],
+    ['可承接范围', p.capabilities.length ? p.capabilities.join('、') : '待厂家核实'],
     ['资料出处', [p.status, p.source, p.url].filter(Boolean).join(' · ')],
   ]
 }

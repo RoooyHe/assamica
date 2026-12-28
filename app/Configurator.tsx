@@ -448,7 +448,7 @@ export default function Configurator({
           <p>
             {batch.id} · {lotSpecies(batch)} · 海拔 {batch.altitude} · 树龄 {batch.age}
           </p>
-          <ProductInfo lot={batch} />
+          <ProductInfo lot={batch} showPaths={false} />
         </div>
       ))}
       <div>
@@ -569,6 +569,7 @@ export default function Configurator({
       delete next.sampleKind
       delete next.reviewDate
     }
+    if (next.brand === '无需贴牌') delete next.labelStatus
     if (next.mode !== '开发新茶款') delete next.flavor
     setGuideNeeds(next)
     setContact(syncInquiry(contact, previous, next))
@@ -1003,7 +1004,7 @@ export default function Configurator({
                       </div>
                     </Section>
                   </Accordion>
-                  <ProductInfo lot={lot} />
+                  <ProductInfo lot={lot} onMode={(mode) => updateNeeds({ mode })} />
                   {quantityPicker}
                 </>
               )}

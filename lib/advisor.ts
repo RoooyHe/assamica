@@ -141,6 +141,7 @@ export function applyIntent(prev: Selection, input: Intent, book: Catalog, now =
   if (p.flavor && !p.mode) n.mode = '开发新茶款'
   if (p.mode === '现款换包装') delete n.flavor
   if (p.mode === '开发新茶款' && !p.scope) delete n.scope
+  if (p.brand === '无需贴牌') delete n.labelStatus
   if (p.sampleKind || p.reviewDate) n.sample = true
   if (p.sample === false) {
     n.sample = false

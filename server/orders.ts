@@ -8,6 +8,7 @@ import { current, initCatalog } from './catalog.ts'
 import { renderProofs } from './proofs.ts'
 import { readSupply, schedule } from './supply.ts'
 import { deliverySummary } from '../lib/supply.ts'
+import { initAuth } from './authSchema.ts'
 
 export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cwd(), 'data')) {
   mkdirSync(dir, { recursive: true })
@@ -143,6 +144,7 @@ recipient TEXT,status TEXT NOT NULL,attempts INTEGER DEFAULT 0,updated INTEGER N
     );
   `)
   initBilling(db)
+  initAuth(db)
   db.exec(`
     CREATE TABLE IF NOT EXISTS invoiceRequests(
       id TEXT NOT NULL REFERENCES orders(id), num INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0),

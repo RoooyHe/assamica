@@ -15,6 +15,7 @@ import { current, publish } from '../server/catalog.ts'
 import { detail, summaries, record, review } from '../server/followup.ts'
 import { progress } from '../server/customer.ts'
 import { message } from '../server/proofs.ts'
+import { d12Selection, d12Timeline } from '../lib/d12.ts'
 
 const profile = { name: '测试茶款', specs: '357 g / 饼', description: '测试说明 <可试饮>',
   source: '测试供应商资料 & 批次表 01', url: 'https://example.org/tea/01', verified: true }
@@ -52,6 +53,10 @@ test('D12 产品资料 · 示例与厂家资料分开，校验出处、链接、
   book.lots[0].profile = { ...profile, verified: false }
   assert.equal(publish(db, book).code, 200)
   assert.equal(product(current(db).lots[0]).status, '待厂家核实')
+  const next = current(db)
+  next.lots[0].profile = { ...profile, verified: true, capabilities: ['外盒改版', '包装样'] }
+  assert.equal(publish(db, next).code, 200)
+  assert.match(JSON.stringify(product(current(db).lots[0]).capabilities), /外盒改版/)
 })
 
 test('D12 企业询价单 · 500 盒与改单可复算，购销分栏，导购和双批次均有资料出处', () => {
@@ -62,9 +67,17 @@ test('D12 企业询价单 · 500 盒与改单可复算，购销分栏，导购�
     assert.match(buyer, new RegExp('500 盒 × ' + n + ' 袋/盒 × 5 克/袋'))
     assert.ok(buyer.includes('共 ' + n * 500 + ' 袋 · ' + n * 2.5 + ' 公斤'))
     assert.match(buyer, /包装样.*2099-09-10/)
+    assert.match(buyer, /品牌标识文件.*待提供/)
     assert.doesNotMatch(buyer, /厂家交期/)
     assert.match(JSON.stringify(sheet[1]), /厂家交期.*待确认.*标识文件.*打样周期.*起订量.*排期/)
     assert.doesNotMatch(JSON.stringify(sheet), /buyer@|测试采购人|私密采购备注/)
+  }
+  {
+    const { config, contact } = input(defaultCatalog)
+    contact.inquiry!.labelStatus = '已确认可印刷'
+    const sheet = enterpriseSheet(config, contact, quote(config))
+    assert.match(JSON.stringify(sheet[0]), /品牌标识文件.*已确认可印刷/)
+    assert.doesNotMatch(JSON.stringify(sheet[1]), /采购商下一步/)
   }
   const s = guide(defaultCatalog, { scene: occasions[1], process: '', quantity: 30, sample: true, total: 9000 })!
   assert.match(JSON.stringify(enterpriseSheet(s.config, s.selection.contact, quote(s.config))), /员工福利/)
@@ -99,6 +112,16 @@ test('D12 历史询价 · 目录重新发布后保留原资料、版本和批次
     assert.doesNotMatch(rendered, /新版资料|<可试饮>/)
   }
   assert.doesNotMatch(doc, /buyer@example|私密采购备注/)
+})
+
+test('D12 演示预设 · 时间线保留阶段、来源和 500 盒规格', () => {
+  const selection = d12Selection(defaultCatalog)
+  const config = active(selection.draft)
+  const sheet = enterpriseSheet(config, selection.contact, quote(config))
+  assert.equal(selection.needs.quantity, 500)
+  assert.equal(selection.contact.inquiry?.timeline?.length, d12Timeline.length)
+  assert.match(JSON.stringify(sheet), /阶段 2 · 供应方 · 排期/)
+  assert.match(JSON.stringify(sheet), /标识文件待提供/)
 })
 
 test('D12 业务跟进 · 负责人、核实事项、逾期与今日提醒，版本冲突与关闭后移出待办', (t) => {

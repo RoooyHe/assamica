@@ -13,6 +13,15 @@
 .product summary, .sheet summary { cursor: pointer; font-weight: 600; }
 .product p { margin: 5px 0; }
 .product a { color: #19604a; text-decoration: underline; text-underline-offset: 2px; }
+.paths { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid #dce6db; }
+.pathsTitle { margin-bottom: 7px !important; }
+.pathGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pathCard { display: grid; gap: 4px; padding: 9px; border: 1px solid #cbdccd; border-radius: 9px; background: #fff; }
+.pathCard strong { color: #174737; }
+.pathCard span, .pathCard small { color: #597268; line-height: 1.5; }
+.pathCard button { border: 1px solid #8eaf98; border-radius: 7px; padding: 5px 8px; color: #174737; background: #f4f8f2; font-size: 12px; }
+.pathCard button:hover { background: #e8f1ea; }
+@media (max-width: 560px) { .pathGrid { grid-template-columns: 1fr; } }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; padding: 4px 0 10px; }
 .title b { font-size: 16px; }
 .title small { font-size: 12px; color: #597268; }
