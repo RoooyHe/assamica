@@ -1,4 +1,6 @@
 import { brandName } from './brand.ts'
+import { drawTheme } from './themeArtwork.ts'
+import { themeStart } from './themes.ts'
 import { defaultSignFont, palettes, forms, type Art, type Form, type Lot } from './catalog.ts'
 
 import { placement, gussetSize, signatureGeometry, size, type Surface, titleSize } from './placement.ts'
@@ -173,7 +175,7 @@ export function printTitle(c: Pen, a: Art, surface: Surface, mask = false) {
   else if (a.foil) {
     const gold = c.createLinearGradient(x - 90, y - 240, x + 90, y + 240)
     const stops =
-      a.color === 0
+      palettes[a.color].light
         ? ['#815016', '#c79242', '#92601c', '#cf9d4d', '#744311']
         : ['#dda752', '#fff0b0', '#dc9d41', '#ffe8a1', '#d89f4e']
     stops.forEach((v, i) => gold.addColorStop(i / 4, v))
@@ -356,13 +358,14 @@ export function drawBackground(
   a: Art,
   back = false,
   scratch?: HTMLCanvasElement,
+  textured = true,
 ) {
   c.save()
   const { w, h } = size(surface),
     cake = surface === 'cake',
     box = surface === 'box' || surface === 'pair'
   const { base, ink, foil } = palettes[a.color],
-    dark = a.color !== 0
+    dark = !palettes[a.color].light
   const rand = random(930)
   c.fillStyle = base
   c.fillRect(0, 0, w, h)
@@ -380,6 +383,8 @@ export function drawBackground(
       img.height * scale,
     )
     c.restore()
+  } else if (!back && a.pattern >= themeStart) {
+    drawTheme(c, surface, a.pattern - themeStart, base, foil, !!a.layout?.horizontal)
   } else if (!back && a.pattern !== 4) {
     c.save()
     c.scale(w / 1200, 1)
@@ -465,7 +470,7 @@ export function drawBackground(
     c.restore()
   }
   if (surface === 'loose') sealBands(c, w, h, back)
-  fibers(c, w, h, surface === 'loose' ? 9 : dark ? 18 : 22)
+  if (textured) fibers(c, w, h, surface === 'loose' ? 9 : dark ? 18 : 22)
   c.restore()
 }
 // Both renderers consume the same bounded RGBA buffer. Never read URLs from a design.
@@ -480,7 +485,7 @@ export function drawLayers(
 ) {
   const { w, h } = size(surface),
     cake = surface === 'cake',
-    dark = a.color !== 0,
+    dark = !palettes[a.color].light,
     { ink, base } = palettes[a.color]
   c.save()
   c.textAlign = 'center'

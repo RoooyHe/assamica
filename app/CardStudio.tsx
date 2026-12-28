@@ -3,17 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import type { CardDesign } from '../lib/catalog'
-
-const themes = [
-  { name: '月从盒中来', code: 'MID-AUTUMN', base: '#142d49', ink: '#f3cb85', accent: '#597288' },
-  { name: '一起走过', code: 'ANNIVERSARY', base: '#183f34', ink: '#e8c787', accent: '#648071' },
-  { name: '把今天带走', code: 'KUNMING', base: '#efe8d8', ink: '#1c5447', accent: '#65887b' },
-  { name: '岁岁有春', code: 'LUNAR NEW YEAR', base: '#92221e', ink: '#ffdc96', accent: '#e66d41' },
-  { name: '焰火迎新', code: 'NEW YEAR', base: '#2b254e', ink: '#ffdb96', accent: '#8d6591' },
-  { name: '一叶安康', code: 'DRAGON BOAT', base: '#07534b', ink: '#f6df9d', accent: '#67a078' },
-  { name: '星河有约', code: 'QIXI FESTIVAL', base: '#60304b', ink: '#ffdfb5', accent: '#bb7891' },
-  { name: '冬日来信', code: 'CHRISTMAS', base: '#153f3a', ink: '#fbe8c7', accent: '#6d9592' },
-] as const
+import { themes, themedCard } from '../lib/themes'
 
 type Props = {
   card: CardDesign
@@ -82,7 +72,9 @@ function cardArt(card: CardDesign, back: boolean) {
   return canvas
 }
 
-export function CardControls({ card, change }: Pick<Props, 'card' | 'change'>) {
+export function CardControls({ card, change, apply }: Pick<Props, 'card' | 'change'> & {
+  apply?: () => void
+}) {
   return (
     <div className="cardControls">
       <p className="muted">选择卡片主题，并填写正面祝福、品牌落款和卡背寄语。</p>
@@ -92,13 +84,19 @@ export function CardControls({ card, change }: Pick<Props, 'card' | 'change'>) {
             type="button"
             key={theme.name}
             aria-pressed={card.theme === index}
-            onClick={() => change({ theme: index })}
+            onClick={() => change(themedCard(card, index))}
           >
             <i style={{ background: `linear-gradient(135deg,${theme.base},${theme.accent})` }} />
+            <strong>{theme.occasion}</strong>
             {theme.name}
           </button>
         ))}
       </div>
+      {apply && (
+        <button type="button" className="applySet" onClick={apply}>
+          将「{themes[card.theme].name}」应用到单品和礼盒
+        </button>
+      )}
       <div className="cardFields">
         <label>
           随盒卡片

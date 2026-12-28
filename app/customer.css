@@ -11,11 +11,21 @@
 .clientLinks svg {
   width: 17px;
 }
-.clientLinks button {
+.clientLinks a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+.clientLinks a:hover {
+  color: var(--green);
+}
+.clientLinks :is(a, button) {
   font-size: 14px;
   white-space: nowrap;
 }
-.clientLinks button:first-child {
+.clientLinks > :not(:last-child) {
   border-right: 1px solid #deded6;
   padding-right: 14px;
 }
@@ -149,10 +159,10 @@
   .clientLinks {
     gap: 8px;
   }
-  .clientLinks button:first-child {
+  .clientLinks > :not(:last-child) {
     padding-right: 8px;
   }
-  .clientLinks button {
+  .clientLinks :is(a, button) {
     font-size: 13px;
   }
 }
@@ -160,7 +170,7 @@
   header .brand {
     gap: 5px;
   }
-  .clientLinks button {
+  .clientLinks :is(a, button) {
     font-size: 12px;
   }
   .ticket {

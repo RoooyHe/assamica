@@ -4,16 +4,17 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
-  Bookmark,
   Box,
   Check,
   ChevronDown,
-  ClipboardList,
   ClipboardCheck,
   Layers,
   PackageOpen,
-  LogIn,
+  CloudSun,
+  Leaf,
+  Moon,
   Sparkles,
+  SunMedium,
   X,
 } from 'lucide-react'
 import Brand from './Brand'
@@ -28,10 +29,21 @@ import { useDelivery } from './Delivery'
 import { verdict } from '../lib/supply'
 import { track } from '../lib/analytics'
 import { sitePath } from '../lib/sitePath'
+import { Button } from './ui/button'
+import SpotlightCard from './SpotlightCard'
 import styles from './Storefront.module.css'
 
 const Studio = Configurator
 const root = process.env.NEXT_PUBLIC_BASE_PATH || ''
+const homeSections = [
+  ['home', '首页', '首页'],
+  ['ritual', '茶事时间', '茶事'],
+  ['product', '认识鲜普', '鲜普'],
+  ['seasonal', '药食同源', '药食同源'],
+  ['culture', '茶文化与企业', '文化'],
+  ['scenes', '采购场景', '采购'],
+  ['process', '定制流程', '定制'],
+] as const
 const heroSlides = [
   {
     id: 'tea',
@@ -53,9 +65,9 @@ const heroSlides = [
     subtitle: '把一盏茶，放回四时生活',
     description: '从传统饮食文化、节气茶席和待客礼俗出发，聊茶与生活的温和连接。',
     cta: '了解药食同源',
-    target: 'culture',
-    image: root + '/tea-detail.webp',
-    imageAlt: '茶饼、茶汤与茶具的节气生活方式示意',
+    target: 'seasonal',
+    image: root + '/tea-ritual.webp',
+    imageAlt: '窗边的茶席上，陶制盖碗正向茶盏中注入茶汤',
   },
 ] as const
 const steps = [
@@ -65,6 +77,32 @@ const steps = [
   [PackageOpen, '跟进打样', '厂家核价并确认交期。用单号和查询码跟进进度、上传原稿。'],
 ] as const
 const featuredOccasions = occasions.slice(0, 4)
+const teaMoments = [
+  {
+    id: 'morning',
+    label: '晨起',
+    title: '一口鲜爽，醒来见山',
+    description: '清晨的第一泡，让云南山野的香气先抵达鼻尖。适合生茶，也适合一场慢慢开始的会议。',
+    detail: '水温 95°C · 轻焙火香 · 3–5 分钟',
+    icon: SunMedium,
+  },
+  {
+    id: 'afternoon',
+    label: '午后',
+    title: '留一盏茶，给下午松口气',
+    description: '把工作节奏放慢一点。醇厚的熟茶和一份轻甜茶点，刚好接住午后的困意。',
+    detail: '水温 98°C · 木质陈香 · 4–6 分钟',
+    icon: CloudSun,
+  },
+  {
+    id: 'evening',
+    label: '暮色',
+    title: '茶汤落下，话也慢下来',
+    description: '暮色里的茶席更适合分享。选一份双饼茶礼，把产区、年份和心意一起带给重要的人。',
+    detail: '水温 96°C · 温润回甘 · 5–8 分钟',
+    icon: Moon,
+  },
+] as const
 
 type Props = { live: boolean; catalog: Catalog; advisorOnline: boolean }
 type Launch = { hash: string; selection?: Selection; entry?: 'plans' | 'customer' | 'advisor' }
@@ -73,7 +111,11 @@ export default function Storefront(props: Props) {
   const [launch, setLaunch] = useState<Launch | null>(null)
   const [scene, setScene] = useState<Occasion | null>(null)
   const [section, setSection] = useState('home')
+  const nav = useRef<HTMLDivElement>(null)
   const [heroSlide, setHeroSlide] = useState(0)
+  const [heroPaused, setHeroPaused] = useState(false)
+  const heroLink = useRef<HTMLAnchorElement>(null)
+  const [teaMoment, setTeaMoment] = useState<(typeof teaMoments)[number]>(teaMoments[0])
   const recent = useRef<Launch | null>(null)
   const [catalog, setCatalog] = useState(props.catalog)
   const [advisorOnline, setAdvisorOnline] = useState(props.advisorOnline)
@@ -132,9 +174,10 @@ export default function Storefront(props: Props) {
   }, [])
   useEffect(() => {
     if (launch) return
-    const sections = ['home', 'scenes', 'product', 'culture', 'process'].map((id) => document.getElementById(id)!)
+    const sections = homeSections.map(([id]) => document.getElementById(id)!)
     const track = () => {
-      const current = sections.filter((el) => el.getBoundingClientRect().top <= 120).at(-1)
+      const offset = (nav.current?.getBoundingClientRect().bottom ?? 0) + 2
+      const current = sections.filter((el) => el.getBoundingClientRect().top <= offset).at(-1)
       setSection(
         window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
           ? 'process'
@@ -144,15 +187,20 @@ export default function Storefront(props: Props) {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
     track()
     window.addEventListener('scroll', track, { passive: true })
-    return () => window.removeEventListener('scroll', track)
+    window.addEventListener('resize', track)
+    return () => {
+      window.removeEventListener('scroll', track)
+      window.removeEventListener('resize', track)
+    }
   }, [launch])
   useEffect(() => {
-    if (launch) return
+    if (launch || heroPaused) return
     const timer = window.setInterval(() => {
+      if (heroLink.current?.matches(':hover, :focus')) return
       setHeroSlide((current) => (current + 1) % heroSlides.length)
     }, 7000)
     return () => window.clearInterval(timer)
-  }, [launch])
+  }, [launch, heroPaused])
   function enter(selection?: Selection) {
     track('design_start', { source: selection ? 'scenario' : 'direct' })
     recent.current = { hash: '#studio', selection }
@@ -186,37 +234,26 @@ export default function Storefront(props: Props) {
           <a href="#home" aria-label="添茶首页">
             <Brand />
           </a>
-          <div role="navigation" aria-label="首页导航" className={styles.nav}>
-            {[
-              ['home', '首页'],
-              ['product', '认识鲜普'],
-              ['scenes', '采购场景'],
-              ['culture', '茶文化与企业'],
-              ['process', '定制流程'],
-            ].map(([id, label]) => (
-              <a key={id} href={'#' + id} aria-current={section === id ? 'location' : undefined}>
-                {label}
+          <div ref={nav} role="navigation" aria-label="首页导航" className={styles.nav}>
+            {homeSections.map(([id, label, shortLabel]) => (
+              <a key={id} href={'#' + id} aria-label={label} aria-current={section === id ? 'location' : undefined}>
+                <span className={styles.fullLabel}>{label}</span>
+                <span className={styles.shortLabel}>{shortLabel}</span>
               </a>
             ))}
-          </div>
-          <div className={styles.tools}>
-            <a href={root + '/login'}>
-              <LogIn />
-              邮箱登录
-            </a>
-            <a href="#customer">
-              <ClipboardList />
-              我的订单
-            </a>
-            <a href="#plans">
-              <Bookmark />
-              我的方案
-            </a>
           </div>
         </div>
       </div>
       <div role="main">
-        <section className={styles.hero} aria-labelledby="headline">
+        <section
+          className={styles.hero}
+          aria-labelledby="headline"
+          onPointerMove={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            event.currentTarget.style.setProperty('--spot-x', `${((event.clientX - rect.left) / rect.width) * 100}%`)
+            event.currentTarget.style.setProperty('--spot-y', `${((event.clientY - rect.top) / rect.height) * 100}%`)
+          }}
+        >
           <div className={styles.heroMedia} aria-hidden="true">
             {heroSlides.map((slide, index) => (
               <Image
@@ -239,12 +276,14 @@ export default function Storefront(props: Props) {
               <h2 className={styles.heroSubtitle}>{activeHero.subtitle}</h2>
               <p>{activeHero.description}</p>
               <div className={styles.actions}>
-                <button className={styles.textLink} onClick={() => {
-                  track('product_explore', { source: 'hero', topic: activeHero.id })
-                  document.getElementById(activeHero.target)?.scrollIntoView({ behavior: 'smooth' })
-                }}>
+                <a
+                  ref={heroLink}
+                  className={styles.textLink}
+                  href={'#' + activeHero.target}
+                  onClick={() => track('product_explore', { source: 'hero', topic: activeHero.id })}
+                >
                   {activeHero.cta} <ArrowRight />
-                </button>
+                </a>
                 <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
                   <Sparkles />
                   智能导购
@@ -264,7 +303,10 @@ export default function Storefront(props: Props) {
                 role="tab"
                 aria-selected={index === heroSlide}
                 aria-label={'切换到' + slide.title}
-                onClick={() => setHeroSlide(index)}
+                onClick={() => {
+                  setHeroPaused(true)
+                  setHeroSlide(index)
+                }}
               >
                 <span>{String(index + 1).padStart(2, '0')}</span>
                 {slide.title}
@@ -272,34 +314,76 @@ export default function Storefront(props: Props) {
             ))}
           </div>
         </section>
-        <section className={styles.scenes} id="scenes">
+        <section className={styles.ritual} id="ritual" aria-labelledby="ritual-title">
           <div className={styles.row}>
-            <div className={styles.sectionTitle}>
-              <h2>按采购场景选茶</h2>
-              <a href="#advisor" onClick={openAdvisor}>
-                <Sparkles />
-                咨询 AI 采购顾问
-                <ArrowRight />
-              </a>
+            <div className={styles.ritualIntro}>
+              <div className={styles.eyebrow}><Leaf /> 茶事时间</div>
+              <h2 id="ritual-title">一杯茶，也有自己的节奏</h2>
+              <p>从晨起到暮色，找到适合当下的那一泡。给企业礼赠多一点生活感，也让每一次相聚都有值得记住的香气。</p>
+              <div className={styles.ritualFacts} aria-label="鲜普活茶特点">
+                <span><b>01</b>云南原料</span>
+                <span><b>02</b>按场景选茶</span>
+                <span><b>03</b>企业定制</span>
+              </div>
             </div>
-            <div className={styles.grid}>
-              {featuredOccasions.map((s, i) => (
-                <button key={s.id} onClick={() => chooseScene(s)} className={styles.tile}>
-                  <span
-                    className={styles.photo}
-                    style={{
-                      backgroundImage: 'url(' + root + '/tea-scenes.webp)',
-                      backgroundPosition: (i % 2 ? '100%' : '0%') + ' ' + (i > 1 ? '100%' : '0%'),
-                    }}
+            <SpotlightCard
+              className={`${styles.ritualCard} ${styles[teaMoment.id]}`}
+              theme="light"
+              spotlightColor="#c79a57"
+              spotlightSize={260}
+              intensity={0.22}
+              borderGlow={0.8}
+              proximity={120}
+              smoothing={0.24}
+              grain={0.05}
+            >
+              <div className={styles.ritualCardTop}>
+                <span>当下茶事</span>
+                <span>{teaMoment.detail}</span>
+              </div>
+              <div className={styles.ritualVisual} aria-hidden="true">
+                {teaMoments.map((moment) => (
+                  <Image
+                    key={moment.id}
+                    src={`${root}/tea-ritual-${moment.id}.webp`}
+                    alt=""
+                    fill
+                    unoptimized
+                    data-active={moment.id === teaMoment.id}
                   />
-                  <span className={styles.tileCopy}>
-                    <strong>{s.name}</strong>
-                    <small>{s.spec}</small>
-                  </span>
-                  <ArrowUpRight />
-                </button>
-              ))}
-            </div>
+                ))}
+                <span className={styles.ritualVisualTag}><Leaf /> 鲜普活茶 · 云南</span>
+                <span className={styles.ritualVisualLine}>一片茶叶，连着一座山</span>
+              </div>
+              <div className={styles.ritualCopy} aria-live="polite" aria-atomic="true">
+                {teaMoments.map((moment) => (
+                  <div key={moment.id} aria-hidden={moment.id !== teaMoment.id}>
+                    <span className={styles.ritualLabel}>{moment.label}</span>
+                    <h3>{moment.title}</h3>
+                    <p>{moment.description}</p>
+                  </div>
+                ))}
+              </div>
+              <div className={styles.ritualTabs} role="group" aria-label="选择茶事时间">
+                {teaMoments.map((moment) => {
+                  const Icon = moment.icon
+                  return (
+                    <Button
+                      key={moment.id}
+                      type="button"
+                      variant={moment.id === teaMoment.id ? 'default' : 'outline'}
+                      size="default"
+                      aria-pressed={moment.id === teaMoment.id}
+                      onClick={() => setTeaMoment(moment)}
+                      className={styles.ritualTab}
+                    >
+                      <Icon />
+                      {moment.label}
+                    </Button>
+                  )
+                })}
+              </div>
+            </SpotlightCard>
           </div>
         </section>
         <section className={styles.product} id="product">
@@ -355,6 +439,19 @@ export default function Storefront(props: Props) {
             </div>
           </div>
         </section>
+        <section className={styles.seasonal} id="seasonal" aria-labelledby="seasonal-title">
+          <div className={styles.row}>
+            <div className={styles.eyebrow}>节气茶事</div>
+            <h2 id="seasonal-title">药食同源</h2>
+            <p>“药食同源”说的是一些食材既入传统药膳，也上日常餐桌。山药、莲子、桂圆和红枣，如何做成四季茶点，搭配一盏普洱？</p>
+            <div className={styles.grid}>
+              <article><h3>春分 · 山药糕</h3><p>山药蒸熟压成小糕，点上少许桂花蜜，配一盏清香的生普。</p></article>
+              <article><h3>夏至 · 莲子羹</h3><p>莲子煮到软糯，盛在小瓷碗里。喝过茶，再尝一勺清甜。</p></article>
+              <article><h3>秋分 · 桂圆米糕</h3><p>把桂圆肉切碎蒸进米糕，趁温切片，配熟普慢慢品尝。</p></article>
+              <article><h3>冬至 · 红枣团子</h3><p>围坐分茶时，端上一碟枣泥馅的糯米团子，让果香伴着茶香。</p></article>
+            </div>
+          </div>
+        </section>
         <section className={styles.culture} id="culture" aria-labelledby="culture-title">
           <div className={styles.row}>
             <div className={styles.cultureIntro}>
@@ -368,6 +465,36 @@ export default function Storefront(props: Props) {
               <article><span>03</span><h3>认识产品与云南茶旅</h3><p>把鲜普活茶、茶马古道、村寨、节气茶席和企业贺卡连接起来，展示真实原料产地和文化背景。</p></article>
             </div>
             <div className={styles.cultureNote}>内容定位为茶文化、地方文化和生活方式传播，不构成医疗建议、诊断或治疗承诺。企业 PDF 资料页、Logo、商标授权、产品标签和文旅来源在厂家审核完成后再公开。</div>
+          </div>
+        </section>
+        <section className={styles.scenes} id="scenes">
+          <div className={styles.row}>
+            <div className={styles.sectionTitle}>
+              <h2>按采购场景选茶</h2>
+              <a href="#advisor" onClick={openAdvisor}>
+                <Sparkles />
+                咨询 AI 采购顾问
+                <ArrowRight />
+              </a>
+            </div>
+            <div className={styles.grid}>
+              {featuredOccasions.map((s, i) => (
+                <button key={s.id} onClick={() => chooseScene(s)} className={styles.tile}>
+                  <span
+                    className={styles.photo}
+                    style={{
+                      backgroundImage: 'url(' + root + '/tea-scenes.webp)',
+                      backgroundPosition: (i % 2 ? '100%' : '0%') + ' ' + (i > 1 ? '100%' : '0%'),
+                    }}
+                  />
+                  <span className={styles.tileCopy}>
+                    <strong>{s.name}</strong>
+                    <small>{s.spec}</small>
+                  </span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
           </div>
         </section>
         <section className={styles.process} id="process">

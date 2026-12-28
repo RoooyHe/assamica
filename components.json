@@ -17,5 +17,8 @@
     "ui": "@/app/ui",
     "lib": "@/lib",
     "hooks": "@/app/hooks"
+  },
+  "registries": {
+    "@react-bits": "https://reactbits.dev/r/{name}.json"
   }
 }

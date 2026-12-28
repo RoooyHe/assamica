@@ -351,7 +351,7 @@ export default function Preview({
           {choices.map(([v, label]) => (
             <button
               key={v}
-              aria-pressed={v === 'card' ? cardSelected : v === actual || (v === 'box' && actual === 'open')}
+              aria-pressed={cardSelected ? v === 'card' : v === actual || (v === 'box' && actual === 'open')}
               onClick={() => {
                 if (v === 'card') onCardPreviewChange(true)
                 else {

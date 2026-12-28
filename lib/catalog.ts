@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { themes } from './themes.ts'
 import { profileSchema, productRows, type Profile } from './product.ts'
 import { inquirySchema, inquiryRows, inquiryIssue } from './inquiry.ts'
 
@@ -28,16 +29,19 @@ export const grades = [
 ]
 export const processes = ['生茶', '熟茶']
 export const palettes = [
-  { name: '宣纸白', base: '#f6edda', ink: '#1e362e', foil: '#a47b40' },
+  { name: '宣纸白', base: '#f6edda', ink: '#1e362e', foil: '#a47b40', light: true },
   { name: '松石绿', base: '#143e32', ink: '#f2d399', foil: '#c79f5e' },
   { name: '朱砂红', base: '#862f24', ink: '#ffe0a5', foil: '#ce9c58' },
   { name: '玄青黑', base: '#212d35', ink: '#f1dcbb', foil: '#c6a76e' },
   { name: '茶青绿', base: '#50883f', ink: '#ffe3a0', foil: '#f6cd7a' },
+  ...themes.map(({ color: name, base, ink, code }) => ({
+    name, base, ink, foil: code === 'KUNMING' ? '#986829' : ink, light: code === 'KUNMING',
+  })),
 ]
 export const fonts = ['毛笔楷书', '经典宋体', '简约黑体']
 // Older designs always printed the signature in Song type.
 export const defaultSignFont = 1
-export const patterns = ['远山', '云海', '涟漪', '竹影', '素面']
+export const patterns = ['远山', '云海', '涟漪', '竹影', '素面', ...themes.map((t) => t.motif)]
 export const edition = 'demo-v1'
 
 // Each row contains the price of one cake and 100 g of loose tea.
@@ -405,7 +409,7 @@ export const configSchema = z
     sachet: sachetSchema.optional(),
     card: z
       .object({
-        theme: z.number().int().min(0).max(7),
+        theme: z.number().int().min(0).max(themes.length - 1),
         quantity: z.number().int().min(0).max(2),
         front: z.string().trim().max(24).regex(/^[^\r\n]*$/),
         back: z.string().trim().max(120),
@@ -498,8 +502,8 @@ export function initial(book: Catalog = defaultCatalog) {
     card: {
       theme: 0,
       quantity: 1,
-      front: '今夜，同一轮月',
-      back: '愿这一盏茶替我赴约。无论相隔多远，泡一杯热茶，就当我们又坐回同一张桌旁。',
+      front: themes[0].front as string,
+      back: themes[0].back as string,
       sign: '添茶 · 云南',
     } satisfies CardDesign,
     cake: blankDesign(),
@@ -662,7 +666,7 @@ export function enterpriseSheet(c: Config, contact: Contact, estimate: ReturnTyp
         ...(c.card?.quantity
           ? [[
               '随盒贺卡',
-              `${c.card.quantity} 张/盒 · ${c.card.front || '正面寄语'} · 卡背寄语${c.card.sign ? ' · ' + c.card.sign : ''} · 印刷与装配另询`,
+              `${c.card.quantity} 张/盒 · ${themes[c.card.theme].name} · ${c.card.front || '正面寄语'} · 卡背寄语${c.card.sign ? ' · ' + c.card.sign : ''} · 印刷与装配另询`,
             ]]
           : []),
       ],

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bookmark,
   ClipboardList,
+  LogIn,
   FileDown,
   Check,
   ChevronDown,
@@ -61,6 +62,7 @@ import { Section } from './ui/section'
 import Brand from './Brand'
 import DrawerGrip from './DrawerGrip'
 import Templates from './Templates'
+import { applyTheme, themes, themeStart } from '../lib/themes'
 import Preview from './Preview'
 import { CardControls } from './CardStudio'
 import Customer from './Customer'
@@ -78,6 +80,7 @@ import './customer.css'
 import ArtEditor from './ArtEditor'
 import { orientSign, orientTitle, type Surface } from '../lib/placement'
 import { track } from '../lib/analytics'
+import { sitePath } from '../lib/sitePath'
 import './editor.css'
 
 const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
@@ -171,6 +174,7 @@ function Choices({
   )
 }
 function Editor({
+  applySet,
   book,
   art,
   change,
@@ -179,6 +183,7 @@ function Editor({
   form,
   lot,
 }: {
+  applySet?: (index: number) => void
   book: Catalog
   surface: Surface
   form: Form
@@ -190,6 +195,7 @@ function Editor({
   return (
     <>
       <Templates
+        applySet={applySet}
         presets={book.templates}
         art={art}
         surface={surface}
@@ -200,12 +206,12 @@ function Editor({
       <div className="field">
         包装配色
         <div className="colors">
-          {palettes.map((p, i) => (
+          {palettes.map((p, i) => i < themeStart || i === art.color || i === art.pattern ? (
             <button key={i} aria-pressed={i === art.color} onClick={() => change({ color: i })}>
               <i style={{ background: p.base, color: p.ink }}>{art.color === i && <Check />}</i>
               {p.name}
             </button>
-          ))}
+          ) : null)}
         </div>
       </div>
       <Accordion
@@ -399,6 +405,7 @@ export default function Configurator({
         const c = configSchema.parse(data)
         quote(c, catalog)
         const d = initial(catalog)
+        if (c.card) d.card = c.card
         if (c.form === 'loose') d.loose.sachet = c.sachet
         Object.assign(d, { lot: c.lot, form: c.form, quantity: c.quantity })
         Object.assign(d[c.form], {
@@ -431,6 +438,7 @@ export default function Configurator({
       const c = parsed.data
       quote(c, catalog)
       const next = initial(catalog)
+      if (c.card) next.card = c.card
       next.form = c.form; next.lot = c.lot; next.quantity = c.quantity
       if (c.form === 'loose') next.loose.sachet = c.sachet
       Object.assign(next[c.form], { inner: c.inner, boxed: !!c.gift, box: c.gift || next[c.form].box, pair: !!c.pair, second: c.second || '', independent: !!c.secondArt, secondArt: c.secondArt })
@@ -518,7 +526,7 @@ export default function Configurator({
       </div>
       {!!config.card?.quantity && (
         <div>
-          <b>随盒贺卡 · {config.card.quantity} 张/盒</b>
+          <b>随盒贺卡 · {themes[config.card.theme].name} · {config.card.quantity} 张/盒</b>
           <p>{config.card.front || '正面寄语'} · {config.card.sign || '品牌落款'} · 卡背寄语已填写</p>
         </div>
       )}
@@ -660,6 +668,15 @@ export default function Configurator({
   }
   function design(part: Partial<typeof current>) {
     change({ [form]: { ...current, ...part } })
+  }
+  function applySet(index: number) {
+    if ((inner.background || gift?.background || config.secondArt?.background) &&
+      !window.confirm('应用整套主题会替换包装上的自定义背景。保留文字、标志和工艺，继续应用吗？')) return
+    setDraft(applyTheme(draft, index))
+    setCardPreview(false)
+    editSecond(false)
+    show('all')
+    tell('')
   }
   function setSachet(part: Partial<Sachet>) {
     manualSelection({ form: 'loose', ...part })
@@ -931,6 +948,12 @@ export default function Configurator({
           ))}
         </nav>
         <div className="clientLinks">
+          {!accountUser && (
+            <a href={sitePath('/login?next=' + encodeURIComponent('/#studio'))}>
+              <LogIn />
+              邮箱登录
+            </a>
+          )}
           <button
             onClick={() => {
               report('')
@@ -1011,6 +1034,7 @@ export default function Configurator({
               </div>
               {cardPreview && gift ? (
                 <CardControls
+                  apply={() => applySet(draft.card.theme)}
                   card={draft.card}
                   change={(patch) => setDraft((currentDraft) => ({
                     ...currentDraft,
@@ -1134,6 +1158,7 @@ export default function Configurator({
               )}
               {step === 1 && (
                 <Editor
+                  applySet={gift ? applySet : undefined}
                   book={book}
                   fee={fees.foil}
                   art={inner}
@@ -1226,6 +1251,7 @@ export default function Configurator({
                   )}
                   {config.secondArt && editingSecond ? (
                     <Editor
+                      applySet={applySet}
                       book={book}
                       key="second"
                       fee={fees.foil}
@@ -1251,6 +1277,7 @@ export default function Configurator({
                         复制单品文案到盒盖
                       </button>
                       <Editor
+                        applySet={applySet}
                         book={book}
                         fee={fees.foil}
                         art={gift}
@@ -1494,7 +1521,7 @@ export default function Configurator({
                     const inStock =
                       lots.some((l) => l.id === d.lot) &&
                       (!d.cake.second || lots.some((l) => l.id === d.cake.second))
-                    setDraft(inStock ? d : { ...d, cake: { ...d.cake, second: '' }, lot: lots[0].id })
+                    setDraft({ ...d, card: d.card ?? initial().card, ...(!inStock && { cake: { ...d.cake, second: '' }, lot: lots[0].id }) })
                     setAmount(String(d.quantity))
                     setContact(blank)
                     resetAdvisor()
