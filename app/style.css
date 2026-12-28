@@ -234,6 +234,53 @@ nav button[aria-current]:after {
     radial-gradient(ellipse at 28% 52%, #fbfaf6, transparent 55%),
     linear-gradient(154deg, #e4e1d9, #f4f2eb 44%, #eae7df 73%, #e0ddd3);
 }
+.previewModeSwitcher {
+  position: absolute;
+  top: var(--inset);
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  gap: 3px;
+  transform: translateX(-50%);
+  padding: 4px;
+  border-radius: 999px;
+  background: #ffffffe8;
+  box-shadow: 0 3px 14px #4d43350d;
+  backdrop-filter: blur(14px);
+}
+.previewModeSwitcher button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: #355448;
+  font-size: 13px;
+}
+.previewModeSwitcher button[aria-selected='true'] {
+  background: var(--green);
+  color: white;
+}
+.preview > .cardStudio.embedded {
+  position: absolute;
+  inset: calc(var(--inset) + 48px) var(--inset) var(--inset);
+  z-index: 1;
+  overflow: auto;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.cardStudio.embedded .cardStage {
+  height: clamp(300px, 48vh, 560px);
+  margin-top: 18px;
+}
+.cardStudio.embedded .cardStudioHead {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 6px;
+}
+.cardStudio.embedded .cardThemes,
+.cardStudio.embedded .cardFields {
+  max-width: 760px;
+  margin-inline: auto;
+}
 .preview.full {
   position: fixed;
   inset: 0;

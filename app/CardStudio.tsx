@@ -15,7 +15,7 @@ const themes = [
   { name: '冬日来信', code: 'CHRISTMAS', base: '#153f3a', ink: '#fbe8c7', accent: '#6d9592' },
 ] as const
 
-type Props = { card: CardDesign; change: (patch: Partial<CardDesign>) => void }
+type Props = { card: CardDesign; change: (patch: Partial<CardDesign>) => void; embedded?: boolean }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, max: number) {
   const lines: string[] = []
@@ -77,7 +77,7 @@ function cardArt(card: CardDesign, back: boolean) {
   return canvas
 }
 
-export default function CardStudio({ card, change }: Props) {
+export default function CardStudio({ card, change, embedded = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<{ dispose: () => void; update: (next: CardDesign, nextAngle: number) => void } | null>(null)
   const [angle, setAngle] = useState(0.35)
@@ -161,7 +161,7 @@ export default function CardStudio({ card, change }: Props) {
   }, [card, angle])
 
   return (
-    <section className="cardStudio" aria-label="贺卡 3D 设计">
+    <section className={'cardStudio' + (embedded ? ' embedded' : '')} aria-label="贺卡 3D 设计">
       <div className="cardStudioHead">
         <div><h3>随盒贺卡</h3><small>3D 效果示意 · 纸张与印刷以实物为准</small></div>
         <span className="cardBadge">{card.quantity ? `${card.quantity} 张/盒` : '不配卡'}</span>

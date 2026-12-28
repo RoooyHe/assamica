@@ -21,10 +21,11 @@ import {
 } from './ui/dropdown-menu'
 import { Button } from './ui/button'
 import type { Config } from '../lib/catalog'
-import { printLot, forms, type Lot } from '../lib/catalog'
+import { printLot, forms, type CardDesign, type Lot } from '../lib/catalog'
 import type { Pose, studio, View } from '../lib/scene'
 import { artwork, gussetArtwork } from '../lib/artwork'
 import { bagAngle } from '../lib/placement'
+import CardStudio from './CardStudio'
 
 const home: Pose = { yaw: 0, pitch: 0, zoom: 1 }
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -35,6 +36,8 @@ export default function Preview({
   focusSecond,
   view,
   show,
+  card,
+  changeCard,
 }: {
   second?: Lot
   focusSecond: boolean
@@ -42,6 +45,8 @@ export default function Preview({
   lot: Lot
   view: View
   show: (v: View) => void
+  card: CardDesign
+  changeCard: (patch: Partial<CardDesign>) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     flat = useRef<HTMLDivElement>(null)
@@ -55,9 +60,11 @@ export default function Preview({
   const [sleeve, setSleeve] = useState(false)
   const [unwrapped, unwrap] = useState(false)
   const [override, overrideSecond] = useState<boolean | null>(null)
+  const [previewMode, setPreviewMode] = useState<'pack' | 'card'>('pack')
   useEffect(() => {
     unwrap(false)
     overrideSecond(null)
+    if (!config.gift) setPreviewMode('pack')
   }, [view, focusSecond, config.form, config.pair, config.inner, config.secondArt, config.second])
   const right = !!(config.secondArt || second) && (override ?? focusSecond)
   const pack = forms[config.form]
@@ -163,6 +170,15 @@ export default function Preview({
   ]
   return (
     <section className={'preview' + (full ? ' full' : '')} aria-label="包装预览">
+      {config.gift && (
+        <div className="previewModeSwitcher" role="tablist" aria-label="主视图类型">
+          <button type="button" role="tab" aria-selected={previewMode === 'pack'} onClick={() => setPreviewMode('pack')}>包装主视图</button>
+          <button type="button" role="tab" aria-selected={previewMode === 'card'} onClick={() => setPreviewMode('card')}>随盒贺卡</button>
+        </div>
+      )}
+      {previewMode === 'card' && config.gift ? (
+        <CardStudio card={card} change={changeCard} embedded />
+      ) : <>
       <div className="ambient" />
       <div className="previewActions">
         <DropdownMenu modal={false}>
@@ -343,6 +359,7 @@ export default function Preview({
           ))}
         </div>
       )}
+      </>}
     </section>
   )
 }

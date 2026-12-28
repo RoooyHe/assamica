@@ -75,7 +75,6 @@ import PlanCode from './PlanCode'
 import type { Ticket } from '../lib/customer'
 import './customer.css'
 import ArtEditor from './ArtEditor'
-import CardStudio from './CardStudio'
 import { orientSign, orientTitle, type Surface } from '../lib/placement'
 import { track } from '../lib/analytics'
 import './editor.css'
@@ -945,6 +944,11 @@ export default function Configurator({
           config={config}
           view={view}
           show={show}
+          card={draft.card}
+          changeCard={(patch) => setDraft((currentDraft) => ({
+            ...currentDraft,
+            card: { ...currentDraft.card, ...patch },
+          }))}
         />
         <aside className="configPane" aria-label="定制选项">
           <DrawerGrip expanded={expanded} set={setExpanded} />
@@ -1227,13 +1231,6 @@ export default function Configurator({
                           design({ box: { ...gift, ...p } })
                           show('box')
                         }}
-                      />
-                      <CardStudio
-                        card={draft.card}
-                        change={(patch) => setDraft((currentDraft) => ({
-                          ...currentDraft,
-                          card: { ...currentDraft.card, ...patch },
-                        }))}
                       />
                     </>
                   ) : (
