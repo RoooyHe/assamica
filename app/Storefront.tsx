@@ -21,11 +21,12 @@ import ProductInfo from './ProductInfo'
 import Configurator from './Configurator'
 import { categorySource } from '../lib/product'
 import { money, purchaseUnit, materials, type Catalog } from '../lib/catalog'
-import { guide, occasions, type Brief, type Occasion } from '../lib/guide'
+import { guide, enterprisePlans, occasions, type Brief, type Occasion } from '../lib/guide'
 import type { Selection } from '../lib/advisor'
 import { d12Selection } from '../lib/d12'
 import { useDelivery } from './Delivery'
 import { verdict } from '../lib/supply'
+import { track } from '../lib/analytics'
 import styles from './Storefront.module.css'
 
 const Studio = Configurator
@@ -48,6 +49,7 @@ export default function Storefront(props: Props) {
   const { catalog } = props
   const origins = [...new Set(catalog.lots.map((l) => l.origin))]
   useEffect(() => {
+    track('product_view')
     function navigate() {
       const hash = location.hash
       if (hash.startsWith('#plan=')) setLaunch({ hash })
@@ -86,9 +88,18 @@ export default function Storefront(props: Props) {
     return () => window.removeEventListener('scroll', track)
   }, [launch])
   function enter(selection?: Selection) {
+    track('design_start', { source: selection ? 'scenario' : 'direct' })
     recent.current = { hash: '#studio', selection }
     setScene(null)
     location.hash = 'studio'
+  }
+  function chooseScene(next: Occasion) {
+    track('scenario_select', { scene: next.id })
+    setScene(next)
+  }
+  function openAdvisor() {
+    track('advisor_start', { source: 'storefront' })
+    location.hash = 'advisor'
   }
   if (launch) return <Studio key={launch.hash} {...props} entry={launch.entry} selection={launch.selection} />
   return (
@@ -145,7 +156,13 @@ export default function Storefront(props: Props) {
               </h1>
               <p>云南紧压茶，棉纸和礼盒都能印上你的品牌。</p>
               <div className={styles.actions}>
-                <button className={styles.primary} onClick={() => setScene(occasions[0])}>
+                <button className={styles.textLink} onClick={() => {
+                  track('product_explore', { source: 'hero' })
+                  document.getElementById('product')?.scrollIntoView({ behavior: 'smooth' })
+                }}>
+                  探索鲜普活茶 <ArrowRight />
+                </button>
+                <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
                   <Sparkles />
                   智能导购
                 </button>
@@ -161,7 +178,7 @@ export default function Storefront(props: Props) {
           <div className={styles.row}>
             <div className={styles.sectionTitle}>
               <h2>按采购场景选茶</h2>
-              <a href="#advisor">
+              <a href="#advisor" onClick={openAdvisor}>
                 <Sparkles />
                 咨询 AI 采购顾问
                 <ArrowRight />
@@ -169,7 +186,7 @@ export default function Storefront(props: Props) {
             </div>
             <div className={styles.grid}>
               {occasions.map((s, i) => (
-                <button key={s.id} onClick={() => setScene(s)} className={styles.tile}>
+                <button key={s.id} onClick={() => chooseScene(s)} className={styles.tile}>
                   <span
                     className={styles.photo}
                     style={{
@@ -203,7 +220,7 @@ export default function Storefront(props: Props) {
                 普洱茶有生茶和熟茶，也有散茶和紧压茶。这里以棉纸包裹的圆饼展示茶礼，品饮时按茶样说明冲泡。
                 <br /><a href={categorySource.url} target="_blank" rel="noopener noreferrer">品类参考 · {categorySource.name} ↗</a>
               </p>
-              <details open>
+              <details open onToggle={() => track('product_explore', { topic: 'packaging' })}>
                 <summary>
                   送礼选单饼，还是双饼？
                   <ChevronDown />
@@ -213,7 +230,7 @@ export default function Storefront(props: Props) {
                   克茶饼，适合突出一个产区。双饼可以搭配不同批次，选一生一熟，让收礼人对比品饮。
                 </p>
               </details>
-              <details>
+              <details onToggle={() => track('product_explore', { topic: 'comparison' })}>
                 <summary>
                   如何比较不同批次？
                   <ChevronDown />
@@ -224,7 +241,7 @@ export default function Storefront(props: Props) {
                   产区可选。先对照生熟工艺、原料年份，再向厂家索取茶样，同样冲泡条件下比较茶香、汤色和口感。
                 </p>
               </details>
-              <details>
+              <details onToggle={() => track('product_explore', { topic: 'loose-tea' })}>
                 <summary>
                   需要一人一泡的小包装？
                   <ChevronDown />
@@ -234,7 +251,7 @@ export default function Storefront(props: Props) {
                   包。适合客房、会议和员工茶歇。
                 </p>
               </details>
-              <button className={styles.textLink} onClick={() => setScene(occasions[0])}>
+              <button className={styles.textLink} onClick={() => chooseScene(occasions[0])}>
                 选一款适合的茶礼 <ArrowRight />
               </button>
             </div>
@@ -301,6 +318,7 @@ function GuideDialog({
   const [process, prefer] = useState('')
   const [sample, setSample] = useState(false)
   const [date, setDate] = useState('')
+  const [showPlans, setShowPlans] = useState(false)
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
@@ -312,8 +330,9 @@ function GuideDialog({
     sample,
   }
   const result = guide(catalog, brief)
+  const plans = showPlans && result ? enterprisePlans(catalog, brief, result) : []
   const { data: delivery, error } = useDelivery(result?.config, { date, sample }, catalog.edition)
-  const unit = scene.id === 'hotel' ? '包' : scene.id === 'team' ? '盒' : '套'
+  const unit = scene.id === 'hotel' ? '包' : scene.id === 'team' || scene.id === 'event' || scene.id === 'research' ? '盒' : '套'
   return (
     <dialog
       className={styles.dialog}
@@ -414,7 +433,7 @@ function GuideDialog({
                 <b>
                   {result.lot.origin} · {result.lot.year} 年{result.lot.process}
                 </b>
-                <strong>{money(result.cost)}</strong>
+                <strong>{result.selection.needs.mode === '开发新茶款' ? '待厂家评估' : money(result.cost)}</strong>
               </div>
               <p>
                 {result.config.sachet
@@ -454,6 +473,8 @@ function GuideDialog({
           进入 3D 选配器
           <ArrowRight />
         </button>
+        <button type="button" className={styles.outline} disabled={!result} onClick={() => setShowPlans(true)}>生成三套企业专属方案</button>
+        {!!plans.length && <div className={styles.planGrid} aria-label="企业专属方案"><h3>方案对比</h3>{plans.map((plan) => <article key={plan.label}><strong>{plan.label}</strong><p>{plan.positioning}</p><b>{plan.selection.needs.mode === '开发新茶款' ? '待厂家评估' : money(plan.cost)}</b><small>{plan.config.gift ? '含礼盒' : '无礼盒'} · {plan.config.form === 'cake' && plan.config.pair ? '双饼组合' : plan.config.form === 'cake' ? '单饼' : '独立分装'}</small><button type="button" onClick={() => enter({ ...plan.selection, contact: { ...plan.selection.contact, date } })}>采用此方案 <ArrowRight /></button></article>)}</div>}
         <small>预估含制版费，税运另议。进入选配器后可继续修改。</small>
       </form>
     </dialog>

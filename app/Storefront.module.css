@@ -780,3 +780,15 @@
     transition: none;
   }
 }
+
+.planGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.planGrid h3 { grid-column: 1 / -1; margin: 0; }
+.planGrid article { display: grid; gap: 6px; padding: 12px; border: 1px solid #d8e4d9; border-radius: 12px; background: #fbfcf8; }
+.planGrid article p, .planGrid article small { margin: 0; color: #60776c; line-height: 1.5; }
+.planGrid article button { margin-top: 4px; }
+@media (max-width: 680px) { .planGrid { grid-template-columns: 1fr; } }

@@ -39,6 +39,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   const container = useRef<HTMLDivElement>(null)
   const [offline, setOffline] = useState(false)
   const [receiptMessage, setReceiptMessage] = useState('')
+  const [repeatMessage, setRepeatMessage] = useState('')
   const [tasteBusy, setTasteBusy] = useState(false)
   async function taste(action: unknown) {
     if (tasteBusy) return
@@ -113,6 +114,21 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
     } finally {
       wait(false)
     }
+  }
+  async function repeat(mode: 'as-is' | 'refresh' | 'new-flavor' = 'as-is') {
+    if (!order?.id || busy) return
+    wait(true); setRepeatMessage('')
+    try {
+      const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/orders/repeat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sourceOrderId: order.id, mode }), signal: AbortSignal.timeout(15000),
+      })
+      const data = await response.json()
+      if (!response.ok) { setRepeatMessage(data.error || '复购草稿未创建。'); return }
+      sessionStorage.setItem('assamica:repeat-draft', JSON.stringify(data))
+      setRepeatMessage('已创建关联原单的复购草稿。正在打开选配器，价格和交期会按最新目录重新核对。')
+      window.setTimeout(() => { location.hash = 'studio' }, 350)
+    } catch { setRepeatMessage('网络异常，请稍后重试。') } finally { wait(false) }
   }
   function store(next: Ticket[]) {
     try {
@@ -283,6 +299,14 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
               </div>
             )}
             <small role="status">{offline ? '自动刷新暂时中断，正在重试…' : '订单进度每 3 秒自动刷新'}</small>
+            {order.inquiryMode !== '开发新茶款' && ['已取消', '已关闭'].indexOf(order.state) < 0 && (
+              <div className="buyerRepeat">
+                <strong>再次定制</strong>
+                <small>沿用上次设计，按最新目录重新核价，不会覆盖历史订单。</small>
+                <div><button disabled={busy} onClick={() => repeat('as-is')}>原样复购</button><button disabled={busy} onClick={() => repeat('refresh')}>节日焕新</button><button disabled={busy} onClick={() => repeat('new-flavor')}>开发新口味</button></div>
+              </div>
+            )}
+            {repeatMessage && <p role="status">{repeatMessage}</p>}
             {order.production && order.shipping?.status !== '已收货' && (
               <p>
                 {order.production.demo && '示例 · '}生产排期 {order.production.first}

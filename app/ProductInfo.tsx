@@ -15,6 +15,7 @@ export default function ProductInfo({ lot, showPaths = true, onMode }: {
     <details className={styles.product} open={showPaths}>
       <summary>{item.name} · {item.status}　查看出处</summary>
       <p>{lot.id} · {item.description}</p>
+      <p><b>资料可信状态</b>　{item.verificationLabel}</p>
       <p><b>现有规格</b>　{item.specs}</p>
       <p><b>可咨询</b>　分装、品牌包装、茶款研发与打样</p>
       <p><b>可承接范围</b>　{item.capabilities.length ? item.capabilities.join('、') : '待厂家核实'}</p>

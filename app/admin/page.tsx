@@ -4,9 +4,11 @@ import { Button } from '../ui/button'
 import Metrics from './Metrics'
 import AdvisorSettings from './AdvisorSettings'
 import SupplySettings from './SupplySettings'
+import Crm from './Crm'
+import Efficiency from './Efficiency'
 import Styles from './Styles'
 import Orders from './Orders'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, ClipboardCheck } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -24,6 +26,7 @@ import {
   Layers3,
   LockKeyhole,
   ArrowRight,
+  UsersRound,
 } from 'lucide-react'
 import {
   type Catalog,
@@ -528,6 +531,8 @@ export default function Admin() {
                   '经营看板',
                   'AI 采购顾问',
                   '供货与交期',
+                  '客户经营',
+                  '效率对照',
                 ][tab]
               }
             </h1>
@@ -535,8 +540,12 @@ export default function Admin() {
               {mode === 'local' ? '本机开发模式' : '厂家管理'} ·{' '}
               {tab === 6
                 ? '按已发布批次管理供货，单独保存后生效。'
+                : tab === 7
+                  ? '客户档案、内部跟进与复购方案预览。'
                 : tab === 5
                   ? '模型设置单独保存，无需发布商品目录。'
+                : tab === 8
+                  ? '记录传统人工咨询与添茶的同任务对照结果。'
                   : `当前版本 ${base.edition} · 在售 ${listed} / ${lots.length} 个批次`}
             </p>
           </div>
@@ -548,7 +557,7 @@ export default function Admin() {
           </div>
         </div>
         <div className="factoryTabs">
-          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期'].map(
+          {['商品批次', '费用规则', '采购订单', '包装模板', '经营看板', 'AI 设置', '供货与交期', '客户经营', '效率对照'].map(
             (label, i) => (
               <button
                 key={label}
@@ -568,6 +577,8 @@ export default function Admin() {
                     <ChartNoAxesCombined key="metrics" />,
                     <Sparkles key="advisor" />,
                     <Truck key="supply" />,
+                    <UsersRound key="crm" />,
+                    <ClipboardCheck key="efficiency" />,
                   ][i]
                 }
                 {label}
@@ -579,6 +590,8 @@ export default function Admin() {
         {tab === 5 && <AdvisorSettings token={key.current} />}
         {tab === 6 && <SupplySettings key={base.edition} book={base} token={key.current} />}
         {tab === 4 && <Metrics token={key.current} />}
+        {tab === 7 && <Crm token={key.current} />}
+        {tab === 8 && <Efficiency token={key.current} />}
         {tab === 3 && <Styles key={base.edition} book={book} stage={stage} />}
         {tab === 2 && <Orders token={key.current} />}
         <div hidden={tab !== 0}>

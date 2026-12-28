@@ -32,6 +32,16 @@ test('导购区分文字、字体和版式，不把原文当成茶品、工艺�
   assert.throws(() => say(start(), '棉纸标题横排，盒面标题竖排'), /不同包装面/)
 })
 
+test('采购需求变更保留原话、前后值和失效提示', () => {
+  const next = applyIntent(start(), { quantity: 500, purpose: '活动伴手礼' }, book, now, '我们要 500 盒活动伴手礼')
+  const event = next.needs.timeline?.[0]
+  assert.equal(event?.source, '采购商')
+  assert.equal(event?.raw, '我们要 500 盒活动伴手礼')
+  assert.match(event?.before || '', /quantity=未填写/)
+  assert.match(event?.after || '', /quantity=500/)
+  assert.ok(event?.invalidates?.includes('报价'))
+})
+
 test('落款方向可单独切换、连续修改或与标题组合，不误改文字和其他包装面', () => {
   const s = start()
   const p = parseLocal('盒面落款改成横排', book)

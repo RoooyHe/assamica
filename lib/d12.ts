@@ -28,7 +28,10 @@ export function d12Selection(book: Catalog): Selection {
   draft.quantity = 500
   draft.loose.boxed = true
   draft.loose.sachet = { grams: 5, perBox: 10 }
-  const timeline = d12Timeline.map((event) => ({ ...event }))
+  // The preset stops after the facts the buyer has actually supplied. The
+  // later R&D change remains an independent fixture for tests and can only be
+  // added by the next live turn in the advisor.
+  const timeline = d12Timeline.filter((event) => event.stage <= 2).map((event) => ({ ...event }))
   const inquiry: Needs = {
     quantity: 500,
     form: 'loose',

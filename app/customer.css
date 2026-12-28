@@ -179,3 +179,6 @@
   margin: 8px 0;
   font: 12px monospace;
 }
+.buyerRepeat { margin: 16px 0; padding: 14px; border: 1px solid #dce5dc; border-radius: 10px; background: #f8faf6; display: grid; gap: 7px; }
+.buyerRepeat small { color: #647268; }
+.buyerRepeat > div { display: flex; gap: 8px; flex-wrap: wrap; }

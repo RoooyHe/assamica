@@ -8,6 +8,11 @@
   --pad: clamp(26px, 2.45vw, 46px);
   --gap: clamp(18px, 2.65vh, 30px);
 }
+
+.decisionSummary { margin: 16px 0; padding: 16px; border: 1px solid #d8e4d9; border-radius: 12px; background: #fbfcf8; }
+.decisionSummary h3 { margin: 0 0 8px; }
+.decisionSummary p { margin: 6px 0; line-height: 1.6; }
+.decisionSummary ul { margin: 8px 0 0; padding-left: 20px; color: #60776c; line-height: 1.7; }
 .bookNotice {
   padding: 12px;
   background: var(--soft);
