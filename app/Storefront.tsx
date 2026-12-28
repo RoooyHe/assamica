@@ -32,6 +32,36 @@ import styles from './Storefront.module.css'
 
 const Studio = Configurator
 const root = process.env.NEXT_PUBLIC_BASE_PATH || ''
+const heroSlides = [
+  {
+    id: 'tea',
+    eyebrow: '云南普洱 · 鲜普活茶',
+    title: '鲜普活茶',
+    titleTag: '云南',
+    subtitle: '把云南的一杯茶，带上旅途',
+    description: '认识西双版纳的茶山，尝一杯鲜普活茶，为下一场相聚挑一份云南茶礼。',
+    bannerTitle: '鲜普活茶',
+    bannerText: '从茶山、工艺和一杯茶汤开始，认识一片叶子如何成为日常茶礼。',
+    cta: '了解鲜普活茶',
+    target: 'product',
+    image: root + '/tea-hero.webp',
+    imageAlt: '鲜普活茶棉纸茶饼、松石绿礼盒和茶汤的包装效果示意',
+  },
+  {
+    id: 'seasonal',
+    eyebrow: '药食同源 · 节气茶事',
+    title: '药食同源',
+    titleTag: '节气',
+    subtitle: '把一盏茶，放回四时生活',
+    description: '从传统饮食文化、节气茶席和待客礼俗出发，聊茶与生活的温和连接。',
+    bannerTitle: '药食同源',
+    bannerText: '只做茶文化与生活方式表达，不宣称配方或医疗功效。',
+    cta: '了解药食同源',
+    target: 'culture',
+    image: root + '/tea-detail.webp',
+    imageAlt: '茶饼、茶汤与茶具的节气生活方式示意',
+  },
+] as const
 const steps = [
   [Layers, '选茶与规格', '按场景、数量和预算选定茶品，确认每份装量。'],
   [Box, '预览包装', '上传品牌标志，调整配色、标题和工艺，在 3D 中查看效果。'],
@@ -46,6 +76,7 @@ export default function Storefront(props: Props) {
   const [launch, setLaunch] = useState<Launch | null>(null)
   const [scene, setScene] = useState<Occasion | null>(null)
   const [section, setSection] = useState('home')
+  const [heroSlide, setHeroSlide] = useState(0)
   const recent = useRef<Launch | null>(null)
   const [catalog, setCatalog] = useState(props.catalog)
   const [advisorOnline, setAdvisorOnline] = useState(props.advisorOnline)
@@ -118,6 +149,13 @@ export default function Storefront(props: Props) {
     window.addEventListener('scroll', track, { passive: true })
     return () => window.removeEventListener('scroll', track)
   }, [launch])
+  useEffect(() => {
+    if (launch) return
+    const timer = window.setInterval(() => {
+      setHeroSlide((current) => (current + 1) % heroSlides.length)
+    }, 7000)
+    return () => window.clearInterval(timer)
+  }, [launch])
   function enter(selection?: Selection) {
     track('design_start', { source: selection ? 'scenario' : 'direct' })
     recent.current = { hash: '#studio', selection }
@@ -132,6 +170,7 @@ export default function Storefront(props: Props) {
     track('advisor_start', { source: 'storefront' })
     location.hash = 'advisor'
   }
+  const activeHero = heroSlides[heroSlide]
   if (launch)
     return (
       <Studio
@@ -181,33 +220,37 @@ export default function Storefront(props: Props) {
       </div>
       <div role="main">
         <section className={styles.hero} aria-labelledby="headline">
-          <Image
-            alt="鲜普活茶棉纸茶饼、松石绿礼盒和茶汤的包装效果示意"
-            src={root + '/tea-hero.webp'}
-            fill
-            unoptimized
-            preload
-          />
+          <div className={styles.heroMedia} aria-hidden="true">
+            {heroSlides.map((slide, index) => (
+              <Image
+                key={slide.id}
+                alt={index === heroSlide ? slide.imageAlt : ''}
+                src={slide.image}
+                fill
+                unoptimized
+                preload={index === 0}
+                className={index === heroSlide ? styles.heroImageActive : styles.heroImage}
+              />
+            ))}
+          </div>
           <div className={styles.row}>
             <div className={styles.heroCopy}>
-              <div className={styles.eyebrow}>
-                云南普洱 <i /> 药食同源与节气茶事
-              </div>
+              <div className={styles.eyebrow}>{activeHero.eyebrow}</div>
               <h1 id="headline">
-                鲜普活茶<span aria-hidden>云南</span>
+                {activeHero.title}<span aria-hidden>{activeHero.titleTag}</span>
               </h1>
-              <h2 className={styles.heroSubtitle}>把云南的一杯茶，带上旅途</h2>
-              <p>认识西双版纳的茶山，尝一杯鲜普活茶，为下一场相聚挑一份云南茶礼。</p>
+              <h2 className={styles.heroSubtitle}>{activeHero.subtitle}</h2>
+              <p>{activeHero.description}</p>
               <div className={styles.heroBanner}>
-                <strong>药食同源与节气茶事</strong>
-                <span>从传统饮食文化、节气茶席和待客礼俗出发，只做茶文化与生活方式表达，不宣称配方或医疗功效。</span>
+                <strong>{activeHero.bannerTitle}</strong>
+                <span>{activeHero.bannerText}</span>
               </div>
               <div className={styles.actions}>
                 <button className={styles.textLink} onClick={() => {
-                  track('product_explore', { source: 'hero' })
-                  document.getElementById('product')?.scrollIntoView({ behavior: 'smooth' })
+                  track('product_explore', { source: 'hero', topic: activeHero.id })
+                  document.getElementById(activeHero.target)?.scrollIntoView({ behavior: 'smooth' })
                 }}>
-                  了解鲜普活茶 <ArrowRight />
+                  {activeHero.cta} <ArrowRight />
                 </button>
                 <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
                   <Sparkles />
@@ -219,6 +262,21 @@ export default function Storefront(props: Props) {
                 </button>
               </div>
             </div>
+          </div>
+          <div className={styles.heroControls} role="tablist" aria-label="首页主视觉">
+            {heroSlides.map((slide, index) => (
+              <button
+                key={slide.id}
+                type="button"
+                role="tab"
+                aria-selected={index === heroSlide}
+                aria-label={'切换到' + slide.title}
+                onClick={() => setHeroSlide(index)}
+              >
+                <span>{String(index + 1).padStart(2, '0')}</span>
+                {slide.title}
+              </button>
+            ))}
           </div>
         </section>
         <section className={styles.scenes} id="scenes">

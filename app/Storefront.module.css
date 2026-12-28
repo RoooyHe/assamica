@@ -111,10 +111,27 @@
   overflow: hidden;
   background: #f8f1e7;
 }
-.hero img {
+.heroMedia {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.heroMedia:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #f8f1e7f5 0%, #f8f1e7c7 35%, #f8f1e700 76%);
+  pointer-events: none;
+}
+.heroImage,
+.heroImageActive {
   object-fit: cover;
   object-position: 56% center;
-  z-index: -1;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.heroImageActive {
+  opacity: 1;
 }
 .hero .row {
   min-height: clamp(466px, 37.7vw, 760px);
@@ -199,6 +216,41 @@
   color: #8f5f27;
   font-size: 16px;
   letter-spacing: .08em;
+}
+.heroControls {
+  position: absolute;
+  right: 6.25%;
+  bottom: 26px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+.heroControls button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid #17473555;
+  border-radius: 999px;
+  background: #fffaf0b8;
+  color: #315347;
+  font-size: 13px;
+  letter-spacing: .04em;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.heroControls button span {
+  color: #9a7951;
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.heroControls button:hover,
+.heroControls button[aria-selected='true'] {
+  border-color: var(--pine);
+  background: var(--pine);
+  color: #fff;
+}
+.heroControls button[aria-selected='true'] span {
+  color: #d9c28e;
 }
 .actions {
   gap: 16px;
@@ -649,7 +701,8 @@
     text-wrap: balance;
     line-height: 1.7;
   }
-  .hero img {
+  .heroImage,
+  .heroImageActive {
     object-position: 52% center;
   }
   .actions {
@@ -689,12 +742,21 @@
     padding: 34px 0 65vw;
     text-align: center;
   }
-  .hero img {
+  .heroImage,
+  .heroImageActive {
     height: 69vw !important;
     top: auto !important;
     object-fit: cover;
     object-position: 97% 50%;
     mask-image: linear-gradient(transparent, #000 15%);
+  }
+  .heroMedia:after {
+    background: linear-gradient(180deg, #f8f1e700 20%, #f8f1e7 78%);
+  }
+  .heroControls {
+    right: 50%;
+    bottom: 20px;
+    transform: translateX(50%);
   }
   .hero h1,
   .eyebrow,
