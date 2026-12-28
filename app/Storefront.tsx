@@ -51,6 +51,19 @@ export default function Storefront(props: Props) {
   const [advisorOnline, setAdvisorOnline] = useState(props.advisorOnline)
   const origins = [...new Set(catalog.lots.map((l) => l.origin))]
   useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const sourceToken = params.get('src')
+    if (sourceToken) {
+      try {
+        const prior = JSON.parse(sessionStorage.getItem('assamica:attribution') || '{}')
+        sessionStorage.setItem('assamica:attribution', JSON.stringify({
+          ...prior,
+          sourceToken: sourceToken.slice(0, 120),
+          sourceChannel: (params.get('channel') || prior.sourceChannel || '').slice(0, 40),
+          firstSeenAt: prior.firstSeenAt || Date.now(),
+        }))
+      } catch {}
+    }
     const refreshCatalog = () => {
       fetch(sitePath('/api/catalog'), { cache: 'no-store' })
         .then((response) => {

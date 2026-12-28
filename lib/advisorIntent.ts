@@ -299,7 +299,7 @@ export function parseLocal(raw: string, book: Catalog, now = today(), ask = '', 
     else if (/待提供|未提供|没有/.test(s)) p.labelStatus = '待提供'
   }
   if (/现有茶款|现款|现成茶|沿用原|原茶款|(?:只|仅)(?:换|改|更换)(?:内|外|包装)|换包装|茶款不变/.test(s)) p.mode = '现款换包装'
-  if (/开发新茶|新茶款|新配方|研发|重新拼配|定制茶款/.test(s) && !/不(?:用|要|需要)?开发/.test(s)) p.mode = '开发新茶款'
+  if (/开发新茶|开发新口味|新口味|新茶款|新配方|研发|重新拼配|定制茶款/.test(s) && !/不(?:用|要|需要)?开发/.test(s)) p.mode = '开发新茶款'
   if (/外盒|外包装/.test(s) && (p.mode || ask.includes('包装范围'))) p.scope = '只换外盒'
   if (/只换内|仅换内|只改内/.test(s)) p.scope = '只换内包装'
   if (/内外包装|内外都换/.test(s)) p.scope = '内外包装'

@@ -171,3 +171,18 @@ test('D12 两种代工询价落库 · 厂家可见打样要求，研发单不能
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('D12 需求变更 · “开发新口味”保留数量与包装规格并提示重新核价', () => {
+  const before = conversation(opener, answer)
+  const raw = '开发新口味，数量和包装规格不变'
+  const s = applyIntent(before, parseLocal(raw, book, now, question(before)), book, now, raw)
+  assert.equal(s.needs.mode, '开发新茶款')
+  assert.equal(s.needs.quantity, 500)
+  assert.equal(s.needs.perBox, 10)
+  assert.equal(s.needs.grams, 5)
+  assert.match(question(s), /研发要求/)
+  const change = s.needs.timeline?.at(-1)
+  assert.equal(change?.value, '开发新口味，数量和包装规格不变')
+  assert.ok(change?.invalidates?.includes('报价'))
+  assert.ok(change?.invalidates?.includes('起订量与排期'))
+})

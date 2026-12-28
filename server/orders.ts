@@ -267,7 +267,7 @@ export function place(db: DatabaseSync, input: unknown, userId?: string) {
     )
     // A submitted inquiry is enough to create a prospect projection.  It is
     // intentionally kept separate from the factory's later deal confirmation.
-    linkOrder(db, id)
+    linkOrder(db, id, { attribution: parsed.data.attribution })
     const tracking = access(db, id)
     db.exec('COMMIT')
     return { tracking, id, status: state, code: 201 }

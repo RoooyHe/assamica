@@ -20,6 +20,7 @@ const time = (n: number) =>
     hour12: false,
   })
 const empty = { id: '', tracking: '' }
+type MemberSelf = { contact: { name: string; address: string; deliveryPreference: string; companyName: string; companyVerified: boolean }; memberships: { id: string; role: string; status: string; benefits: string[]; quota: number; usedQuota: number }[]; rules: { role: string; benefits: string[]; quota: number; validityDays: number }[] }
 function previous(): Ticket[] {
   try {
     const data = JSON.parse(localStorage.getItem(cache) || '[]')
@@ -41,6 +42,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   const [receiptMessage, setReceiptMessage] = useState('')
   const [repeatMessage, setRepeatMessage] = useState('')
   const [tasteBusy, setTasteBusy] = useState(false)
+  const [memberSelf, setMemberSelf] = useState<MemberSelf | null>(null), [memberAddress, setMemberAddress] = useState(''), [memberDelivery, setMemberDelivery] = useState(''), [memberBusy, setMemberBusy] = useState(false), [memberMessage, setMemberMessage] = useState('')
   async function taste(action: unknown) {
     if (tasteBusy) return
     setTasteBusy(true)
@@ -130,6 +132,27 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
       window.setTimeout(() => { location.hash = 'studio' }, 350)
     } catch { setRepeatMessage('网络异常，请稍后重试。') } finally { wait(false) }
   }
+  async function loadMembership() {
+    try {
+      const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/membership', { cache: 'no-store' })
+      if (!response.ok) return
+      const data = await response.json()
+      if (data.membership) {
+        setMemberSelf(data.membership); setMemberAddress(data.membership.contact.address || ''); setMemberDelivery(data.membership.contact.deliveryPreference || '')
+      }
+    } catch {}
+  }
+  async function membershipAction(action: string, role?: string) {
+    if (memberBusy) return
+    setMemberBusy(true); setMemberMessage('')
+    try {
+      const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/membership', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, role, acceptedRules: true, address: memberAddress, deliveryPreference: memberDelivery }) })
+      const data = await response.json()
+      if (!response.ok) { setMemberMessage(data.error || '会员操作未完成。'); return }
+      setMemberMessage(action === 'exit' ? '已退出该会员身份。' : action === 'join' ? '会员申请已保存。' : '资料已更新。')
+      await loadMembership()
+    } catch { setMemberMessage('网络异常，请稍后重试。') } finally { setMemberBusy(false) }
+  }
   function store(next: Ticket[]) {
     try {
       localStorage.setItem(cache, JSON.stringify(next))
@@ -195,6 +218,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   useEffect(() => {
     if (initial) void load(initial)
   }, [])
+  useEffect(() => { void loadMembership() }, [])
   useEffect(() => {
     let cancelled = false
     fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/account/orders', { cache: 'no-store' })
@@ -242,6 +266,7 @@ export default function Customer({ initial }: { initial: Ticket | null }) {
   const savedHere = saved.some((s) => s.id === ticket.id)
   return (
     <div className="client" ref={container}>
+      {memberSelf && <section className="buyerMembership" aria-label="会员与客户资料"><h3>我的客户资料与会员</h3><p>{memberSelf.contact.companyName} · {memberSelf.contact.name}　{memberSelf.memberships.length ? memberSelf.memberships.map((item) => `${item.role === 'enterprise' ? '企业会员' : '茶友会员'} ${item.status === 'active' ? '已生效' : item.status === 'pending' ? '待核验' : item.status === 'exited' ? '已退出' : item.status}`).join(' · ') : '询价客户，尚未加入会员'}</p><label>收货地址<input value={memberAddress} maxLength={160} onChange={(e) => setMemberAddress(e.target.value)} placeholder="用于样品或节日礼盒寄送" /></label><label>偏好寄送方式<select value={memberDelivery} onChange={(e) => setMemberDelivery(e.target.value)}><option value="">请选择</option><option value="快递">快递</option><option value="到店自取">到店自取</option><option value="展会领取">展会领取</option></select></label><div className="btns"><button disabled={memberBusy || !memberAddress} onClick={() => void membershipAction('update-profile')}>保存客户资料</button><button disabled={memberBusy} onClick={() => void membershipAction('join', 'tea')}>加入茶友会员</button><button disabled={memberBusy} onClick={() => void membershipAction('join', 'enterprise')}>申请企业会员</button>{memberSelf.memberships.filter((item) => item.status === 'active').map((item) => <button key={item.id} disabled={memberBusy} onClick={() => void membershipAction('exit', item.role)}>退出{item.role === 'enterprise' ? '企业' : '茶友'}会员</button>)}</div>{memberSelf.memberships.map((item) => <small key={item.id}>{item.role === 'enterprise' ? '企业会员' : '茶友会员'}权益：{item.benefits.join('、') || '待配置'} · 名额 {item.usedQuota}/{item.quota}</small>)}{memberMessage && <p role="status">{memberMessage}</p>}</section>}
       {order ? (
         <>
           <div className="buyerActions">

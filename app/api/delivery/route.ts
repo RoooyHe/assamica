@@ -2,7 +2,7 @@ import { current } from '../../../server/catalog.ts'
 import { openStore } from '../../../server/orders.ts'
 import { readSupply, evaluate } from '../../../server/supply.ts'
 import { deliverySchema } from '../../../lib/supply.ts'
-import { published } from '../../../lib/catalog.ts'
+import { publicCatalog } from '../../../lib/catalog.ts'
 
 export async function POST(req: Request) {
   if (
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const db = openStore()
   try {
     db.exec('BEGIN')
-    const book = published(current(db))
+    const book = publicCatalog(current(db))
     const { config: c, edition } = input.data
     if (edition !== book.edition || [c.lot, c.second].some((id) => id && !book.lots.some((l) => l.id === id)))
       return Response.json({ error: '请更新商品目录。' }, { status: 409 })

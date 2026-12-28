@@ -317,6 +317,20 @@ export const defaultCatalog: Catalog = {
 export function published(book: Catalog): Catalog {
   return { ...book, lots: book.lots.filter((l) => l.enabled) }
 }
+
+/** Public release view. Unverified product profiles remain in the factory draft
+ * but cannot be shown on the public site or used by its public APIs. Rows with
+ * no profile are the repository's clearly labelled project-demo batches. */
+export function publicCatalog(book: Catalog): Catalog {
+  return {
+    ...book,
+    lots: book.lots.filter((lot) => {
+      if (!lot.enabled) return false
+      if (!lot.profile) return true
+      return lot.profile.verified === true && lot.profile.verificationStatus !== 'pending_enterprise'
+    }),
+  }
+}
 const choice = (list: unknown[]) =>
   z
     .number()
@@ -431,6 +445,12 @@ export const contactSchema = z
   })
   .strict()
 export type Contact = z.infer<typeof contactSchema>
+const attributionSchema = z.object({
+  campaignId: z.string().trim().max(80).optional(),
+  sourceToken: z.string().trim().max(120).optional(),
+  sourceChannel: z.string().trim().max(40).optional(),
+  activityId: z.string().trim().max(80).optional(),
+}).strict().optional()
 export const purchaseSchema = z
   .object({
     config: configSchema,
@@ -439,6 +459,7 @@ export const purchaseSchema = z
     expectedFen: z.number().int().positive(),
     supplyRevision: z.number().int().nonnegative().optional(),
     estimateDate: z.iso.date().optional(),
+    attribution: attributionSchema,
     edition: z.string(),
     key: z.uuid(),
   })

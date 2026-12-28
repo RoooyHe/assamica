@@ -1,47 +1,58 @@
 'use client'
 
-import { BookOpen, CheckCircle2, Megaphone, Target } from 'lucide-react'
+import { BookOpen, CheckCircle2, ExternalLink, Heart, Megaphone, QrCode, Target } from 'lucide-react'
+import { QRCodeCanvas } from 'qrcode.react'
+import { useEffect, useMemo, useState } from 'react'
+import { sitePath } from '../../lib/sitePath'
 
-const plans = [
-  {
-    title: '茶文化名片',
-    audience: '企业客户、文旅礼赠、城市伴手礼',
-    channels: '视频号 / 小红书 / 公众号',
-    series: ['一座茶山的来信', '云南茶礼拆盒', '节气饮茶与礼赠场景'],
-    metric: '收藏率、私信咨询率、企业询价率',
-  },
-  {
-    title: '药膳同源生活方式',
-    audience: '关注日常养生、节气饮食和品质生活的人群',
-    channels: '小红书 / 社群 / 门店活动',
-    series: ['茶与节气', '茶礼搭配家常食养', '一周一款温和茶饮'],
-    metric: '完读率、试饮报名率、会员复购率',
-  },
-  {
-    title: '企业茶礼共创',
-    audience: '品牌市场部、行政采购、活动策划机构',
-    channels: '销售私域 / 展会 / 行业社群',
-    series: ['500 盒案例复盘', '从 Logo 到贺卡', '交期与打样透明清单'],
-    metric: '有效线索率、复购询价率、成交周期',
-  },
+type Asset = { id: string; title: string; platform: string; sourceType: string; sourceUrl: string; collectedAt: string; audience: string; entryPoint: string; content: string; verificationStatus: string; favorite: number }
+type Campaign = { id: string; name: string; channel: string; product: string; audience: string; budgetFen: number; goal: string; startAt: string; endAt: string; status: string; assetCount: number; link: string }
+type Props = { token: string }
+
+const platforms = ['微信公众号', '小红书', '抖音', '展会']
+const statusLabel: Record<string, string> = { draft: '草稿', submitted: '待审核', approved: '已通过', paused: '已暂停', archived: '已归档' }
+const seedPlans = [
+  { title: '茶文化名片', audience: '企业客户、文旅礼赠、城市伴手礼', channels: '视频号 / 小红书 / 公众号', series: ['一座茶山的来信', '云南茶礼拆盒', '节气饮茶与礼赠场景'], metric: '收藏率、私信咨询率、企业询价率' },
+  { title: '药食同源生活方式', audience: '关注日常养生、节气饮食和品质生活的人群', channels: '小红书 / 社群 / 门店活动', series: ['茶与节气', '茶礼搭配家常食养', '一周一款温和茶饮'], metric: '完读率、试饮报名率、会员复购率' },
+  { title: '企业茶礼共创', audience: '品牌市场部、行政采购、活动策划机构', channels: '销售私域 / 展会 / 行业社群', series: ['500 盒案例复盘', '从 Logo 到贺卡', '交期与打样透明清单'], metric: '有效线索率、复购询价率、成交周期' },
 ]
-
 const benchmarks = [
   { type: '阿金茶事微信公众号', pattern: '茶树语言与茶知识按栏目整理，方便消费者带着问题阅读。', borrow: '做“出差时怎样泡一盏茶”栏目，用准确内容引导试饮。', verify: 'PDF 原文案例', url: 'https://www.ryctea.com/gfkt' },
   { type: '山仓品牌官网', pattern: '用企业专属礼和城市伴手礼案例解释品牌定制。', borrow: '拍同款茶的两套外盒，展示用途、预算和改版边界。', verify: 'PDF 原文案例', url: 'https://www.shancangtea.com/' },
   { type: '润元昌茶业品牌官网', pattern: '用“官方开汤”展示产品饮过程和品饮判断。', borrow: '拍一组茶样对比，邀请试饮者记录香气和浓淡，再由销售确认研发。', verify: 'PDF 原文案例', url: 'https://teayu.cn/index.html' },
 ]
+const blankAsset = { title: '', platform: '微信公众号', sourceType: '公开案例', sourceUrl: '', collectedAt: '', audience: '', entryPoint: '', content: '' }
+const blankCampaign = { name: '', channel: '微信公众号', product: '', audience: '', budgetFen: '', goal: '', startAt: '', endAt: '' }
 
-export default function Promotion() {
+export default function Promotion({ token }: Props) {
+  const [assets, setAssets] = useState<Asset[]>([]), [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [assetForm, setAssetForm] = useState(blankAsset), [campaignForm, setCampaignForm] = useState(blankCampaign)
+  const [selected, setSelected] = useState<string[]>([]), [q, setQ] = useState(''), [platform, setPlatform] = useState('')
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('')
+  const auth: Record<string, string> = token ? { Authorization: 'Bearer ' + token } : {}
+  async function load() {
+    const res = await fetch(sitePath('/api/admin/crm?view=promotion'), { cache: 'no-store', headers: auth })
+    if (!res.ok) throw Error('推广资料读取失败。')
+    const data = await res.json(); setAssets(data.assets || []); setCampaigns(data.campaigns || [])
+  }
+  useEffect(() => { void load().catch((e) => setError(e.message)) }, [])
+  async function post(action: string, body: Record<string, unknown>) {
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const res = await fetch(sitePath('/api/admin/crm'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ action, ...body }) })
+      const data = await res.json(); if (!res.ok) throw Error(data.error || '操作失败。')
+      setMessage('已保存。'); await load(); return data
+    } catch (e) { setError(e instanceof Error ? e.message : '操作失败。') } finally { setBusy(false) }
+  }
+  const filteredAssets = useMemo(() => assets.filter((item) => (!platform || item.platform === platform) && (!q || `${item.title} ${item.audience} ${item.entryPoint} ${item.content}`.includes(q))), [assets, platform, q])
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
   return <section className="promotionPanel">
-    <div className="promotionHero">
-      <div><span className="promotionEyebrow"><Megaphone /> 厂家推广方案</span><h2>把茶产品做成文化内容，再把内容沉淀成私域关系</h2><p>先用茶文化、云南文旅和企业礼赠案例建立信任，再用试饮、贺卡礼盒和节前提醒推动复购。所有传播文案需经过厂家核实，医疗相关表达只保留生活方式叙事。</p></div>
-      <div className="promotionGuard"><CheckCircle2 /><span>合规边界：不宣称预防、治疗、改善疾病，不使用患者见证或医疗暗示。</span></div>
-    </div>
-    <div className="promotionGrid">
-      {plans.map((plan) => <article className="promotionCard" key={plan.title}><span className="promotionIcon"><Target /></span><h3>{plan.title}</h3><p><b>目标人群</b>{plan.audience}</p><p><b>渠道组合</b>{plan.channels}</p><p><b>内容系列</b>{plan.series.join(' · ')}</p><small><b>观察指标</b>{plan.metric}</small></article>)}
-    </div>
+    <div className="promotionHero"><div><span className="promotionEyebrow"><Megaphone /> 厂家推广方案</span><h2>把茶产品做成文化内容，再把内容沉淀成私域关系</h2><p>推广资料先入库、去重并经厂家审核，再进入活动计划。活动链接自带来源标识，询价时会自动写入客户档案。</p></div><div className="promotionGuard"><CheckCircle2 /><span>发布边界：未经核实的来源、粉丝量、转化率和产品承诺不会进入公开活动。</span></div></div>
+    {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+    <div className="promotionGrid">{seedPlans.map((plan) => <article className="promotionCard" key={plan.title}><span className="promotionIcon"><Target /></span><h3>{plan.title}</h3><p><b>目标人群</b>{plan.audience}</p><p><b>渠道组合</b>{plan.channels}</p><p><b>内容系列</b>{plan.series.join(' · ')}</p><small><b>观察指标</b>{plan.metric}</small></article>)}</div>
     <section className="benchmarkPanel"><div className="promotionSectionTitle"><div><BookOpen /><h3>对标账号案例分析</h3></div><small>来源来自需求 PDF，账号数据仍需厂家自行核实。</small></div><div className="benchmarkGrid">{benchmarks.map((item) => <article key={item.type}><strong>{item.type}</strong><p><b>公开内容观察</b>{item.pattern}</p><p><b>添茶的应用方式</b>{item.borrow}</p><small>{item.verify} · <a href={item.url} target="_blank" rel="noreferrer">查看原文 ↗</a></small></article>)}</div></section>
-    <section className="promotionChecklist"><h3>首月执行清单</h3><ol><li>选定 3 个真实对标账号，记录栏目、更新频率、互动方式和公开数据。</li><li>制作 4 条茶文化短内容、2 条企业茶礼案例、1 条贺卡礼盒试用邀请。</li><li>把试饮报名、企业询价和节日礼盒咨询统一进入 CRM，获得授权后再发送营销消息。</li><li>每周查看收藏率、有效线索率、试饮转化率和复购询价率，淘汰低效栏目。</li></ol></section>
+    <section className="promotionChecklist"><h3>首月执行清单</h3><ol><li>选定真实对标账号并记录栏目、更新频率、互动方式和公开数据。</li><li>制作茶文化短内容、企业茶礼案例和贺卡礼盒试用邀请。</li><li>把试饮报名、企业询价和节日礼盒咨询统一进入 CRM，获得授权后再发送营销消息。</li><li>每周查看收藏率、有效线索率、试饮转化率和复购询价率，淘汰低效栏目。</li></ol></section>
+    <section className="benchmarkPanel" aria-label="推广资料库"><div className="promotionSectionTitle"><div><BookOpen /><h3>推广资料库</h3></div><small>相同来源链接自动去重</small></div><form onSubmit={(e) => { e.preventDefault(); void post('save-promotion-asset', assetForm).then(() => setAssetForm(blankAsset)) }} style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}><input required placeholder="资料标题" value={assetForm.title} onChange={(e) => setAssetForm({ ...assetForm, title: e.target.value })} /><select value={assetForm.platform} onChange={(e) => setAssetForm({ ...assetForm, platform: e.target.value })}>{platforms.map((item) => <option key={item}>{item}</option>)}</select><input placeholder="来源 HTTPS 链接" value={assetForm.sourceUrl} onChange={(e) => setAssetForm({ ...assetForm, sourceUrl: e.target.value })} /><input placeholder="受众" value={assetForm.audience} onChange={(e) => setAssetForm({ ...assetForm, audience: e.target.value })} /><input placeholder="内容入口或栏目" value={assetForm.entryPoint} onChange={(e) => setAssetForm({ ...assetForm, entryPoint: e.target.value })} /><input placeholder="采集日期" value={assetForm.collectedAt} onChange={(e) => setAssetForm({ ...assetForm, collectedAt: e.target.value })} /><textarea placeholder="可核实的内容摘要" value={assetForm.content} onChange={(e) => setAssetForm({ ...assetForm, content: e.target.value })} style={{ gridColumn: '1/-1' }} /><button disabled={busy}>加入资料库并待审核</button></form><div style={{ display: 'flex', gap: 8, margin: '14px 0' }}><input placeholder="搜索资料" value={q} onChange={(e) => setQ(e.target.value)} /><select value={platform} onChange={(e) => setPlatform(e.target.value)}><option value="">全部平台</option>{platforms.map((item) => <option key={item}>{item}</option>)}</select></div><div className="crmTable"><table><thead><tr><th>资料</th><th>平台</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>{filteredAssets.map((item) => <tr key={item.id}><td><b>{item.title}</b><small>{item.audience || '受众待补充'} · {item.entryPoint || '入口待补充'}</small></td><td>{item.platform}</td><td>{item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /></a> : '—'}</td><td>{item.verificationStatus === 'verified' ? '已核实' : item.verificationStatus === 'rejected' ? '已驳回' : '待审核'}</td><td><button disabled={busy} onClick={() => void post('toggle-promotion-favorite', { id: item.id, favorite: !item.favorite })}><Heart size={14} fill={item.favorite ? 'currentColor' : 'none'} />{item.favorite ? '已收藏' : '收藏'}</button>{item.verificationStatus === 'pending' && <><button disabled={busy} onClick={() => void post('review-promotion-asset', { id: item.id, status: 'verified', reviewer: '厂家销售' })}>核实</button><button disabled={busy} onClick={() => void post('review-promotion-asset', { id: item.id, status: 'rejected', reviewer: '厂家销售' })}>驳回</button></>}<input type="checkbox" checked={selected.includes(item.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id))} aria-label={'选择 ' + item.title} /></td></tr>)}</tbody></table>{!filteredAssets.length && <p className="sub">暂无推广资料。</p>}</div></section>
+    <section className="benchmarkPanel" aria-label="活动策划"><div className="promotionSectionTitle"><div><Target /><h3>活动策划</h3></div><small>草稿 → 提交审核 → 发布 → 暂停</small></div><form onSubmit={async (e) => { e.preventDefault(); const result = await post('create-campaign', { ...campaignForm, budgetFen: Number(campaignForm.budgetFen || 0), assetIds: selected }); if (result) { setCampaignForm(blankCampaign); setSelected([]) } }} style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }}><input required placeholder="活动名称" value={campaignForm.name} onChange={(e) => setCampaignForm({ ...campaignForm, name: e.target.value })} /><select value={campaignForm.channel} onChange={(e) => setCampaignForm({ ...campaignForm, channel: e.target.value })}>{platforms.map((item) => <option key={item}>{item}</option>)}</select><input placeholder="推广产品" value={campaignForm.product} onChange={(e) => setCampaignForm({ ...campaignForm, product: e.target.value })} /><input placeholder="目标受众" value={campaignForm.audience} onChange={(e) => setCampaignForm({ ...campaignForm, audience: e.target.value })} /><input type="number" min="0" placeholder="预算（元）" value={campaignForm.budgetFen} onChange={(e) => setCampaignForm({ ...campaignForm, budgetFen: e.target.value })} /><input placeholder="活动目标" required value={campaignForm.goal} onChange={(e) => setCampaignForm({ ...campaignForm, goal: e.target.value })} /><input type="date" value={campaignForm.startAt} onChange={(e) => setCampaignForm({ ...campaignForm, startAt: e.target.value })} /><input type="date" value={campaignForm.endAt} onChange={(e) => setCampaignForm({ ...campaignForm, endAt: e.target.value })} /><button disabled={busy} style={{ gridColumn: '1/-1' }}>保存活动草稿（已选 {selected.length} 项资料）</button></form><div className="crmTable"><table><thead><tr><th>活动</th><th>状态</th><th>资料</th><th>来源链接与二维码</th><th>操作</th></tr></thead><tbody>{campaigns.map((item) => { const link = origin + item.link + '&channel=' + encodeURIComponent(item.channel); return <tr key={item.id}><td><b>{item.name}</b><small>{item.channel} · {item.goal}</small></td><td>{statusLabel[item.status] || item.status}</td><td>{item.assetCount}</td><td><a href={link} target="_blank" rel="noreferrer">{item.link}</a><div style={{ marginTop: 6 }}><QRCodeCanvas value={link} size={72} includeMargin /><small><QrCode size={14} />扫码后自动记录来源</small></div></td><td><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{item.status === 'draft' && <button disabled={busy} onClick={() => void post('update-campaign', { id: item.id, action: 'submit' })}>提交审核</button>}{item.status === 'submitted' && <button disabled={busy} onClick={() => void post('update-campaign', { id: item.id, action: 'approve', reviewedBy: '厂家销售' })}>通过审核</button>}{item.status === 'approved' && <button disabled={busy} onClick={() => void post('update-campaign', { id: item.id, action: 'pause' })}>暂停</button>}{item.status === 'paused' && <button disabled={busy} onClick={() => void post('update-campaign', { id: item.id, action: 'resume' })}>恢复草稿</button>}</div></td></tr> })}</tbody></table>{!campaigns.length && <p className="sub">暂无活动草稿。</p>}</div></section>
   </section>
 }

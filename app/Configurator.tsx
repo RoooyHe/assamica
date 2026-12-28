@@ -844,6 +844,16 @@ export default function Configurator({
     if (busy) return
     wait(true)
     report('')
+    let attribution: { campaignId?: string; sourceToken?: string; sourceChannel?: string; activityId?: string } | undefined
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('assamica:attribution') || 'null')
+      if (saved && typeof saved === 'object') attribution = {
+        campaignId: typeof saved.campaignId === 'string' ? saved.campaignId : undefined,
+        sourceToken: typeof saved.sourceToken === 'string' ? saved.sourceToken : undefined,
+        sourceChannel: typeof saved.sourceChannel === 'string' ? saved.sourceChannel : undefined,
+        activityId: typeof saved.activityId === 'string' ? saved.activityId : undefined,
+      }
+    } catch {}
     const body = JSON.stringify({
       config,
       contact,
@@ -852,8 +862,9 @@ export default function Configurator({
       confirmed: true,
       supplyRevision: delivery.data?.revision,
       estimateDate: delivery.data?.start,
+      attribution,
     })
-    track('inquiry_submit', { form: config.form, quantity })
+    track('inquiry_submit', { form: config.form, quantity, ...(attribution || {}) })
     if (contact.sample) track('sample_request', { kind: contact.inquiry?.sampleKind || '待确认' })
     if (intent.current.body !== body) intent.current = { key: crypto.randomUUID(), body }
     try {

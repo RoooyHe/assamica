@@ -16,6 +16,7 @@ Assamica is a Next.js workspace for configuring, quoting, and managing custom Pu
 - **Manufacturer workspace** for catalog publishing, pricing rules, supply planning, production, costing, shipping, CRM follow-up, billing, and metrics.
 - **SQLite persistence** for local development, including order snapshots, generated proofs, and background mail tasks.
 - **Email preview by default**. SMTP delivery is opt-in and can be processed with the worker command.
+- **CRM channel adapters** for WeChat, SMS, email, and logistics with an approval-gated outbox, retries, receipts, and monitoring. See [channel adapter configuration](docs/channel-adapters.md).
 
 ## Screenshots
 
@@ -77,6 +78,10 @@ Copy `.env.example` to `.env.local` and set only the values needed for your envi
 | `ASSAMICA_ADMIN_KEY` | Shared key accepted by protected admin APIs during local integration. |
 | `ASSAMICA_ADMIN_EMAIL` | Email address promoted to the administrator role after verification. |
 | `FACTORY_EMAIL`, `MAIL_FROM`, `SMTP_*` | Factory recipient, sender identity, and SMTP connection settings. |
+| `CRM_LIVE_MESSAGING`, `ASSAMICA_WECHAT_*`, `ASSAMICA_SMS_*`, `ASSAMICA_LOGISTICS_OUTBOUND_*` | CRM supplier adapter switch, endpoints, and bearer keys. |
+| `ASSAMICA_CHANNEL_CALLBACK_KEY` | Bearer key for asynchronous CRM channel receipts. |
+| `ASSAMICA_CHANNEL_NOTIFY_*`, `ASSAMICA_CHANNEL_ALERT_*` | Generic real-time provider test and failure notification webhooks. |
+| `ASSAMICA_FEISHU_WEBHOOK_URL`, `ASSAMICA_DINGTALK_WEBHOOK_*`, `ASSAMICA_WECOM_WEBHOOK_URL` | Feishu, DingTalk, and WeCom notification robot adapters. |
 | `ASSAMICA_AI_URL`, `ASSAMICA_AI_MODEL`, `ASSAMICA_AI_KEY` | Optional initial settings for a compatible Chat Completions service. Settings saved in the admin workspace take precedence. |
 | `WECHAT_APP_ID`, `WECHAT_APP_SECRET`, `WECHAT_REDIRECT_URI` | Optional WeChat website login. |
 | `ASSAMICA_LOGISTICS_KEY` | Optional bearer token that enables the logistics callback endpoint. |
