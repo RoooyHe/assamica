@@ -178,22 +178,23 @@ export default function Storefront(props: Props) {
           <div className={styles.row}>
             <div className={styles.heroCopy}>
               <div className={styles.eyebrow}>
-                云南普洱 <i /> 药膳同源 · 企业定制
+                云南普洱 <i /> 药食同源与节气茶事
               </div>
               <h1 id="headline">
                 鲜普活茶<span aria-hidden>云南</span>
               </h1>
-              <p>云南紧压茶，棉纸、礼盒和贺卡都能印上你的品牌。</p>
+              <h2 className={styles.heroSubtitle}>把云南的一杯茶，带上旅途</h2>
+              <p>认识西双版纳的茶山，尝一杯鲜普活茶，为下一场相聚挑一份云南茶礼。</p>
               <div className={styles.heroBanner}>
-                <strong>药膳同源</strong>
-                <span>从节气饮茶与日常食养出发，讲茶文化与生活方式，不作医疗功效承诺。</span>
+                <strong>药食同源与节气茶事</strong>
+                <span>从传统饮食文化、节气茶席和待客礼俗出发，只做茶文化与生活方式表达，不宣称配方或医疗功效。</span>
               </div>
               <div className={styles.actions}>
                 <button className={styles.textLink} onClick={() => {
                   track('product_explore', { source: 'hero' })
                   document.getElementById('product')?.scrollIntoView({ behavior: 'smooth' })
                 }}>
-                  探索鲜普活茶 <ArrowRight />
+                  了解鲜普活茶 <ArrowRight />
                 </button>
                 <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
                   <Sparkles />
@@ -201,7 +202,7 @@ export default function Storefront(props: Props) {
                 </button>
                 <button className={styles.outline} onClick={() => enter()}>
                   <Box />
-                  直接 3D 定制
+                  定制企业茶礼
                 </button>
               </div>
             </div>
@@ -293,16 +294,16 @@ export default function Storefront(props: Props) {
         <section className={styles.culture} id="culture" aria-labelledby="culture-title">
           <div className={styles.row}>
             <div className={styles.cultureIntro}>
-              <div className={styles.eyebrow}>茶文化 · 云南文旅 · 企业故事</div>
+              <div className={styles.eyebrow}>企业介绍 · 茶文化 · 云南文旅</div>
               <h2 id="culture-title">让一盏茶成为云南的文化名片</h2>
-              <p>从茶山、工艺、节气礼俗到企业茶礼，把茶产品放回真实的人、地方和日常生活中。企业宣传内容以已核实资料为准，适合用于官网、展会和客户礼赠沟通。</p>
+              <p>云南智善农业科技有限公司从茶园、采摘、加工和压制的一片叶子出发，把茶山、茶艺、产品与企业礼赠连接起来。企业资料页面会按审核后的 PDF 页码和来源展示，避免把示例规格或未核实产地写成承诺。</p>
             </div>
             <div className={styles.cultureGrid}>
-              <article><span>01</span><h3>药膳同源的生活叙事</h3><p>以“食养、茶礼、节气生活”表达日常陪伴，避免预防、治疗和改善疾病等医疗化表述。</p></article>
-              <article><span>02</span><h3>云南茶文化与文旅</h3><p>把产区、茶山、古道、村寨和当地节庆作为文化背景，让企业礼盒承载地方特色和旅行记忆。</p></article>
-              <article><span>03</span><h3>企业文化进入贺卡</h3><p>将企业愿景、周年节点、客户答谢和员工关怀转译为包装题字、卡片寄语和可复用的礼赠主题。</p></article>
+              <article><span>01</span><h3>认识智善</h3><p>企业全称、成立与团队研发经历，以企业 PDF 第 1、4、9 页审核后的内容为准。</p></article>
+              <article><span>02</span><h3>茶园与工艺</h3><p>用茶园、采摘、加工、压制的流程展示一片鲜叶如何成为茶礼，产地、工艺和批次必须逐项核实。</p></article>
+              <article><span>03</span><h3>认识产品与云南茶旅</h3><p>把鲜普活茶、茶马古道、村寨、节气茶席和企业贺卡连接起来，展示真实原料产地和文化背景。</p></article>
             </div>
-            <div className={styles.cultureNote}>内容定位为茶文化、地方文化和生活方式传播，不构成医疗建议、诊断或治疗承诺。企业宣传 PDF、Logo 和史实资料接入后，可替换为经审核的正式文案。</div>
+            <div className={styles.cultureNote}>内容定位为茶文化、地方文化和生活方式传播，不构成医疗建议、诊断或治疗承诺。企业 PDF 资料页、Logo、商标授权、产品标签和文旅来源在厂家审核完成后再公开。</div>
           </div>
         </section>
         <section className={styles.process} id="process">

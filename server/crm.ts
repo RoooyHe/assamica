@@ -625,10 +625,10 @@ export function segments(db: DatabaseSync, refresh = true) {
 
 const calendarStages = [
   { days: 60, stage: '节前60天', suggestion: '识别历史采购客户，核对联系人与品牌资产。' },
-  { days: 45, stage: '节前45天', suggestion: '生成专属方案，交销售审核。' },
-  { days: 30, stage: '节前30天', suggestion: '跟进报价、打样与审批。' },
-  { days: 15, stage: '节前15天', suggestion: '核对生产与交付，未下单客户重新评估可行性。' },
-  { days: 0, stage: '节日当天', suggestion: '按消息偏好准备节日祝福，等待销售审核。' },
+  { days: 35, stage: '节前35天', suggestion: '邀请符合条件的客户试用新品，确认口味、地址和可用批次。' },
+  { days: 21, stage: '节前21天', suggestion: '准备答谢礼盒或贺卡，核对营销授权、预算和库存。' },
+  { days: 14, stage: '节前14天', suggestion: '生成称呼、署名和节日寄语卡稿，确认地址后再安排寄送。' },
+  { days: 3, stage: '节前3天', suggestion: '核对签名、退订方式与频次，审核后按计划寄送或发送。' },
   { days: -7, stage: '节后7天', suggestion: '对已交付客户进行回访，记录满意度和后续意向。' },
 ] as const
 

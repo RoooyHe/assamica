@@ -670,6 +670,10 @@
 .crmMemberRules { display: grid; gap: 8px; align-content: center; }
 .crmMemberRules span { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 9px; background: #eef4eb; color: #52685b; font-size: 13px; }
 .crmMemberRules b { color: #193f32; }
+.crmRoleGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.crmRoleGrid article { padding: 14px; border: 1px solid #e1e5df; border-radius: 11px; background: #fff; }
+.crmRoleGrid b { color: #193f32; }
+.crmRoleGrid p { margin: 6px 0 0; color: #65756a; line-height: 1.6; font-size: 13px; }
 .memberBadge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
 .memberBadge svg { width: 14px; height: 14px; }
 .memberBadge.diamond { color: #285f6e; background: #e4f2f4; }
@@ -704,5 +708,6 @@
 .benchmarkGrid p { margin: 9px 0; color: #5c6d62; line-height: 1.6; }
 .benchmarkGrid p b { display: block; color: #193f32; }
 .benchmarkGrid small { color: #7b867c; }
+.benchmarkGrid a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
 .promotionChecklist ol { margin: 12px 0 0; padding-left: 22px; color: #5d6e63; line-height: 1.8; }
-@media (max-width: 850px) { .promotionHero, .crmMemberIntro { grid-template-columns: 1fr; } .promotionGrid, .benchmarkGrid { grid-template-columns: 1fr; } .promotionSectionTitle { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 850px) { .promotionHero, .crmMemberIntro { grid-template-columns: 1fr; } .promotionGrid, .benchmarkGrid, .crmRoleGrid { grid-template-columns: 1fr; } .promotionSectionTitle { align-items: flex-start; flex-direction: column; } }

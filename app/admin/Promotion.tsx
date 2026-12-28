@@ -27,9 +27,9 @@ const plans = [
 ]
 
 const benchmarks = [
-  { type: '地方文化型账号', pattern: '固定栏目讲产地、人物、工艺和旅行路线', borrow: '保留云南茶山、茶马古道、节气礼俗的连续叙事', verify: '待厂家补录真实账号与公开链接' },
-  { type: '生活方式型账号', pattern: '用短场景展示一件产品如何进入日常', borrow: '用泡茶、拆礼、写贺卡和企业送礼场景降低理解门槛', verify: '待厂家补录真实账号与公开链接' },
-  { type: '企业服务型账号', pattern: '公开报价边界、交付流程和客户案例', borrow: '展示打样、校样、交期核对和复购流程，减少采购顾虑', verify: '待厂家补录真实账号与公开链接' },
+  { type: '阿金茶事微信公众号', pattern: '茶树语言与茶知识按栏目整理，方便消费者带着问题阅读。', borrow: '做“出差时怎样泡一盏茶”栏目，用准确内容引导试饮。', verify: 'PDF 原文案例', url: 'https://www.ryctea.com/gfkt' },
+  { type: '山仓品牌官网', pattern: '用企业专属礼和城市伴手礼案例解释品牌定制。', borrow: '拍同款茶的两套外盒，展示用途、预算和改版边界。', verify: 'PDF 原文案例', url: 'https://www.shancangtea.com/' },
+  { type: '润元昌茶业品牌官网', pattern: '用“官方开汤”展示产品饮过程和品饮判断。', borrow: '拍一组茶样对比，邀请试饮者记录香气和浓淡，再由销售确认研发。', verify: 'PDF 原文案例', url: 'https://teayu.cn/index.html' },
 ]
 
 export default function Promotion() {
@@ -41,7 +41,7 @@ export default function Promotion() {
     <div className="promotionGrid">
       {plans.map((plan) => <article className="promotionCard" key={plan.title}><span className="promotionIcon"><Target /></span><h3>{plan.title}</h3><p><b>目标人群</b>{plan.audience}</p><p><b>渠道组合</b>{plan.channels}</p><p><b>内容系列</b>{plan.series.join(' · ')}</p><small><b>观察指标</b>{plan.metric}</small></article>)}
     </div>
-    <section className="benchmarkPanel"><div className="promotionSectionTitle"><div><BookOpen /><h3>对标账号案例分析框架</h3></div><small>先建立分析框架，再由厂家补入真实账号，避免虚构案例数据。</small></div><div className="benchmarkGrid">{benchmarks.map((item) => <article key={item.type}><strong>{item.type}</strong><p><b>常见做法</b>{item.pattern}</p><p><b>可借鉴方向</b>{item.borrow}</p><small>{item.verify}</small></article>)}</div></section>
+    <section className="benchmarkPanel"><div className="promotionSectionTitle"><div><BookOpen /><h3>对标账号案例分析</h3></div><small>来源来自需求 PDF，账号数据仍需厂家自行核实。</small></div><div className="benchmarkGrid">{benchmarks.map((item) => <article key={item.type}><strong>{item.type}</strong><p><b>公开内容观察</b>{item.pattern}</p><p><b>添茶的应用方式</b>{item.borrow}</p><small>{item.verify} · <a href={item.url} target="_blank" rel="noreferrer">查看原文 ↗</a></small></article>)}</div></section>
     <section className="promotionChecklist"><h3>首月执行清单</h3><ol><li>选定 3 个真实对标账号，记录栏目、更新频率、互动方式和公开数据。</li><li>制作 4 条茶文化短内容、2 条企业茶礼案例、1 条贺卡礼盒试用邀请。</li><li>把试饮报名、企业询价和节日礼盒咨询统一进入 CRM，获得授权后再发送营销消息。</li><li>每周查看收藏率、有效线索率、试饮转化率和复购询价率，淘汰低效栏目。</li></ol></section>
   </section>
 }

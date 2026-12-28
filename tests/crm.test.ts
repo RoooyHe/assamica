@@ -158,7 +158,7 @@ test('CRM-P1 · 节日营销日历按阶段倒排且重复运行不重复建任�
   const second = generateMarketingCalendar(db, { holiday: '中秋', holidayDate: date, now: Date.parse('2099-06-01T09:00:00+08:00') })
   assert.equal(second.created, 0)
   assert.equal(marketingCalendar(db, 2099).length, 6)
-  assert.ok(marketingCalendar(db, 2099).some((row: any) => row.stage === '节前45天'))
+  assert.ok(marketingCalendar(db, 2099).some((row: any) => row.stage === '节前35天'))
 })
 
 function awaitCatalog(db: any): Catalog { return current(db) }
