@@ -64,6 +64,7 @@ const steps = [
   [ClipboardCheck, '提交询价', '核对费用明细，填写联系方式、到货日期和打样要求。'],
   [PackageOpen, '跟进打样', '厂家核价并确认交期。用单号和查询码跟进进度、上传原稿。'],
 ] as const
+const featuredOccasions = occasions.slice(0, 4)
 
 type Props = { live: boolean; catalog: Catalog; advisorOnline: boolean }
 type Launch = { hash: string; selection?: Selection; entry?: 'plans' | 'customer' | 'advisor' }
@@ -282,7 +283,7 @@ export default function Storefront(props: Props) {
               </a>
             </div>
             <div className={styles.grid}>
-              {occasions.map((s, i) => (
+              {featuredOccasions.map((s, i) => (
                 <button key={s.id} onClick={() => chooseScene(s)} className={styles.tile}>
                   <span
                     className={styles.photo}
