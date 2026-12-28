@@ -197,26 +197,6 @@
   letter-spacing: 0.055em;
   color: #415146;
 }
-.heroBanner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(560px, 100%);
-  margin-top: 20px;
-  padding: 11px 14px;
-  border: 1px solid #b8945a66;
-  border-radius: 10px;
-  background: #fffaf0c9;
-  color: #5c4a32;
-  line-height: 1.55;
-  font-size: 13px;
-}
-.heroBanner strong {
-  flex: none;
-  color: #8f5f27;
-  font-size: 16px;
-  letter-spacing: .08em;
-}
 .heroControls {
   position: absolute;
   right: 6.25%;
@@ -494,7 +474,6 @@
 }
 .d12Case button:hover { background: #fff3d6; }
 @media (max-width: 680px) {
-  .heroBanner { align-items: flex-start; flex-direction: column; gap: 4px; }
   .cultureGrid { grid-template-columns: 1fr; }
   .d12Case { display: grid; }
   .d12Case button { width: fit-content; }

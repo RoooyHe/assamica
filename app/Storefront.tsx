@@ -40,8 +40,6 @@ const heroSlides = [
     titleTag: '云南',
     subtitle: '把云南的一杯茶，带上旅途',
     description: '认识西双版纳的茶山，尝一杯鲜普活茶，为下一场相聚挑一份云南茶礼。',
-    bannerTitle: '鲜普活茶',
-    bannerText: '从茶山、工艺和一杯茶汤开始，认识一片叶子如何成为日常茶礼。',
     cta: '了解鲜普活茶',
     target: 'product',
     image: root + '/tea-hero.webp',
@@ -54,8 +52,6 @@ const heroSlides = [
     titleTag: '节气',
     subtitle: '把一盏茶，放回四时生活',
     description: '从传统饮食文化、节气茶席和待客礼俗出发，聊茶与生活的温和连接。',
-    bannerTitle: '药食同源',
-    bannerText: '只做茶文化与生活方式表达，不宣称配方或医疗功效。',
     cta: '了解药食同源',
     target: 'culture',
     image: root + '/tea-detail.webp',
@@ -241,10 +237,6 @@ export default function Storefront(props: Props) {
               </h1>
               <h2 className={styles.heroSubtitle}>{activeHero.subtitle}</h2>
               <p>{activeHero.description}</p>
-              <div className={styles.heroBanner}>
-                <strong>{activeHero.bannerTitle}</strong>
-                <span>{activeHero.bannerText}</span>
-              </div>
               <div className={styles.actions}>
                 <button className={styles.textLink} onClick={() => {
                   track('product_explore', { source: 'hero', topic: activeHero.id })
