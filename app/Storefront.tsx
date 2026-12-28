@@ -111,7 +111,7 @@ export default function Storefront(props: Props) {
             ))}
           </div>
           <div className={styles.tools}>
-            <a href="/login">
+            <a href={root + '/login'}>
               <LogIn />
               邮箱登录
             </a>

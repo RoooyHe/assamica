@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { ArrowRight, Check, LockKeyhole, QrCode } from 'lucide-react'
 import { brandName } from '../../lib/brand'
+import { sitePath } from '../../lib/sitePath'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -15,7 +16,7 @@ export default function LoginPage() {
   async function requestCode(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage('')
     try {
-      const res = await fetch('/api/auth/request-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+      const res = await fetch(sitePath('/api/auth/request-code'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '验证码发送失败。')
       setSent(true)
@@ -25,16 +26,17 @@ export default function LoginPage() {
   async function verify(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage('')
     try {
-      const res = await fetch('/api/auth/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, name }) })
+      const res = await fetch(sitePath('/api/auth/verify-code'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, name }) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '登录失败。')
-      location.assign(new URLSearchParams(location.search).get('next') || '/')
+      const next = new URLSearchParams(location.search).get('next')
+      location.assign(sitePath(next && next.startsWith('/') ? next : '/'))
     } catch (error) { setMessage(error instanceof Error ? error.message : '登录失败。') } finally { setBusy(false) }
   }
   async function wechat() {
     setWechatBusy(true); setMessage('')
     try {
-      const res = await fetch('/api/auth/wechat/start')
+      const res = await fetch(sitePath('/api/auth/wechat/start'))
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '微信登录尚未配置。')
       location.assign(data.url)
@@ -42,7 +44,7 @@ export default function LoginPage() {
   }
   return <main style={{ minHeight: '100vh', background: '#f6f4ed', display: 'grid', placeItems: 'center', padding: 24, color: '#153f33' }}>
     <section style={{ width: 'min(100%, 430px)', background: '#fffefa', border: '1px solid #dfe7df', borderRadius: 20, padding: '36px 32px', boxShadow: '0 20px 60px #153f3312' }}>
-      <a href="/" style={{ color: '#153f33', textDecoration: 'none', fontFamily: 'serif', fontSize: 24 }}>{brandName}</a>
+      <a href={sitePath('/')} style={{ color: '#153f33', textDecoration: 'none', fontFamily: 'serif', fontSize: 24 }}>{brandName}</a>
       <div style={{ marginTop: 34, display: 'flex', alignItems: 'center', gap: 10 }}><LockKeyhole size={20} /><h1 style={{ margin: 0, fontSize: 26 }}>登录与注册</h1></div>
       <p style={{ color: '#60776c', lineHeight: 1.7 }}>登录后可以保存定制方案、查看询价进度。邮箱验证码无需设置密码。</p>
       <form onSubmit={sent ? verify : requestCode} style={{ display: 'grid', gap: 14 }}>

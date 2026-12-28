@@ -40,6 +40,7 @@ import {
   villages,
   species,
 } from '../../lib/catalog'
+import { sitePath } from '../../lib/sitePath'
 
 type Fees = Catalog['fees']
 const feeNames = {
@@ -374,13 +375,13 @@ export default function Admin() {
     fail('')
     try {
       if (!emailSent) {
-        const res = await fetch('/api/auth/request-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail }) })
+        const res = await fetch(sitePath('/api/auth/request-code'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail }) })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error || '验证码发送失败。')
         setEmailSent(true)
         note(data.devCode ? `开发验证码：${data.devCode}` : '验证码已发送，请查收邮件。')
       } else {
-        const res = await fetch('/api/auth/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail, code: adminCode }) })
+        const res = await fetch(sitePath('/api/auth/verify-code'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: adminEmail, code: adminCode }) })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error || '登录失败。')
         await request()
