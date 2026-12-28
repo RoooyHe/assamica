@@ -552,6 +552,64 @@
     padding-block: 10px;
   }
 }
+.factory .verLink {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.factory .verLink:hover {
+  color: var(--green);
+}
+.factory .reviewItem {
+  padding: 9px 0;
+  border-top: 1px solid #eef1ec;
+  line-height: 1.6;
+}
+.factory .reviewItem:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.factory .reviewItem b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.factory .reviewItem small {
+  margin-top: 2px;
+}
+.factory .historyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 46vh;
+  overflow: auto;
+}
+.factory .historyList li {
+  padding: 10px 0;
+  border-top: 1px solid #eef1ec;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.factory .historyList li:first-child {
+  border-top: 0;
+}
+.factory .historyList b {
+  font-size: 14px;
+  color: var(--green);
+}
+.factory .historyList em {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e9f4ec;
+  color: #276649;
+  font-size: 11px;
+}
 
 .crmPanel { margin-top: 22px; }
 .crmToolbar, .crmActions, .crmTaskFoot, .crmViewTabs { display: flex; align-items: center; gap: 10px; }
