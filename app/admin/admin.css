@@ -833,6 +833,45 @@
   .factory .fields { grid-template-columns: 1fr; }
 }
 
+/* Model and supply settings workspace surfaces */
+.factory .modelSettings,
+.factory .supplyForm { max-width: 1040px; padding: clamp(22px, 3vw, 34px); margin-top: 28px; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .modelSettings > .headRow { padding-bottom: 16px; border-bottom: 1px solid var(--edge); }
+.factory .modelSettings > .headRow h3 { margin: 0; font-size: 18px; }
+.factory .modelSettings > .sub { max-width: 760px; }
+.factory .modelSettings fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin-top: 18px; padding: 18px; border: 1px solid #e1e9e2; border-radius: 12px; background: #f8fbf8; }
+.factory .modelSettings fieldset > label:not(.modelCheck),
+.factory .modelSettings fieldset > small,
+.factory .modelSettings fieldset > .modelKey { grid-column: 1 / -1; }
+.factory .modelSettings fieldset > label:not(.modelCheck) { margin: 12px 0 4px; }
+.factory .modelSettings fieldset > small { margin: 0 0 5px; }
+.factory .modelSettings .modelCheck { align-self: center; margin: 12px 0; padding: 10px 12px; border: 1px solid #dce8de; border-radius: 9px; background: #fff; }
+.factory .modelSettings .modelActions { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--edge); }
+.factory .modelSettings .modelActions .secondary { margin-left: 0; }
+.factory .supplyForm { max-width: 1180px; }
+.factory .supplyForm > fieldset > h3 { margin: 30px 0 4px; padding-top: 22px; border-top: 1px solid var(--edge); font-size: 17px; }
+.factory .supplyForm > fieldset > h3:first-of-type { margin-top: 24px; }
+.factory .supplyForm > fieldset > .sub { max-width: 760px; }
+.factory .supplyForm .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 22px; }
+.factory .supplyForm .fields > label { padding: 11px 12px; border: 1px solid #e2e9e3; border-radius: 10px; background: #fbfcfb; }
+.factory .supplyForm .fields > label:focus-within { border-color: #9fc7a8; background: #fff; box-shadow: 0 0 0 3px #dcefe0; }
+.factory .supplyForm .rateCard { border-color: #cfe0d4; background: #f7faf7; box-shadow: none; }
+.factory .supplyForm .scheduleBoard { padding: 0 0 18px; border-bottom: 0; }
+.factory .supplyForm .scheduleBoard h3 { margin-top: 0; padding-top: 0; border-top: 0; }
+.factory .supplyForm .modelActions { justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--edge); }
+.factory .supplyForm .modelActions button:not(.primary) { min-height: 42px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; color: var(--green); }
+@media (max-width: 820px) {
+  .factory .modelSettings fieldset { grid-template-columns: 1fr; }
+  .factory .modelSettings fieldset > label:not(.modelCheck), .factory .modelSettings fieldset > small, .factory .modelSettings fieldset > .modelKey { grid-column: auto; }
+  .factory .supplyForm .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .factory .modelSettings, .factory .supplyForm { padding: 18px; margin-top: 20px; }
+  .factory .supplyForm .fields { grid-template-columns: 1fr; }
+  .factory .modelSettings .modelActions, .factory .supplyForm .modelActions { flex-wrap: wrap; }
+  .factory .modelSettings .modelActions button, .factory .supplyForm .modelActions button { flex: 1 1 100%; }
+}
+
 /* Customer operations workspace surfaces */
 .factory .crmPanel { margin-top: 28px; }
 .factory .crmToolbar {
