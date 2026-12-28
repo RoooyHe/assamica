@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { active, configSchema, defaultCatalog, quote } from '../lib/catalog.ts'
-import { guide, occasions } from '../lib/guide.ts'
+import { guide, enterprisePlans, occasions } from '../lib/guide.ts'
 import { applyIntent } from '../lib/advisor.ts'
 
 test('采购场景带入对应的 3D 结构、询价备注与顾问偏好，预估与实际选配一致', () => {
@@ -10,6 +10,8 @@ test('采购场景带入对应的 3D 结构、询价备注与顾问偏好，预�
     ['loose', true, 10, 'open'],
     ['loose', false, 1, 'inner'],
     ['cake', false, undefined, 'inner'],
+    ['cake', true, undefined, 'all'],
+    ['cake', true, undefined, 'all'],
   ]
   occasions.forEach((scene, i) => {
     const result = guide(defaultCatalog, {
@@ -66,4 +68,13 @@ test('导购校验数量、预算与在售状态，不以其他工艺替换用�
   }
   assert.equal(guide(book, brief), null)
   assert.equal(guide(book, { ...brief, process: '' })?.lot.process, '熟茶')
+})
+
+test('企业专属方案生成三种可计价定位并保留同一采购需求', () => {
+  const brief = { scene: occasions[0], quantity: 80, process: '熟茶', sample: true }
+  const source = guide(defaultCatalog, brief)!
+  const plans = enterprisePlans(defaultCatalog, brief, source)
+  assert.equal(plans.length, 3)
+  assert.deepEqual(plans.map((plan) => plan.label), ['成本优先', '品牌形象优先', '茶品体验优先'])
+  assert.ok(plans.every((plan) => plan.cost > 0 && plan.selection.needs.purpose === '商务送礼'))
 })

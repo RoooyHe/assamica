@@ -75,6 +75,46 @@ export function syncInquiry(contact: Contact, previous: Needs, next: Needs): Con
   return { ...contact, sample: next.sample, note, inquiry }
 }
 
+const timelineKeys = [
+  'purpose', 'quantity', 'mode', 'scope', 'flavor', 'city',
+  'total', 'unit', 'perBox', 'grams', 'sample', 'sampleKind', 'reviewDate',
+  'brand', 'labelStatus',
+] as const
+
+function timelineValue(value: unknown) {
+  if (value === undefined || value === null || value === '') return '未填写'
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  return String(value).slice(0, 160)
+}
+
+/** Add a provenance-bearing row when a live buyer turn changes procurement needs. */
+export function appendInquiryChange(previous: Needs, next: Needs, raw: string, at = new Date().toISOString()): Needs {
+  const changed = timelineKeys.filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(next[key]))
+  if (!changed.length) return next
+  const prior = Array.isArray(previous.timeline) ? previous.timeline : []
+  const before = changed.map((key) => `${key}=${timelineValue(previous[key])}`).join('，')
+  const after = changed.map((key) => `${key}=${timelineValue(next[key])}`).join('，')
+  const invalidates = changed.some((key) => ['mode', 'flavor', 'quantity', 'perBox', 'grams', 'total', 'unit'].includes(key))
+    ? ['报价', '起订量与排期']
+    : []
+  return {
+    ...next,
+    timeline: [...prior, {
+      stage: Math.max(0, ...prior.map((event) => event.stage)) + 1,
+      source: '采购商',
+      field: '需求变更',
+      value: raw.trim().slice(0, 180) || '采购需求更新',
+      unit: changed.join('、'),
+      raw: raw.trim().slice(0, 180) || '采购需求更新',
+      before: before.slice(0, 180),
+      after: after.slice(0, 180),
+      reason: '采购商在当前询价中明确修改了需求',
+      invalidates,
+      at,
+    }],
+  }
+}
+
 export function question({ needs: n, contact, draft }: Selection) {
   if (timingIssue(contact)) return timingIssue(contact)
   if (!n.quantity)
@@ -115,7 +155,7 @@ function paint(a: Art, p: Intent, surface: Surface) {
 }
 
 // Apply a turn atomically. The language model can only propose intent fields.
-export function applyIntent(prev: Selection, input: Intent, book: Catalog, now = today()): Selection {
+export function applyIntent(prev: Selection, input: Intent, book: Catalog, now = today(), raw = ''): Selection {
   const parsed = intentSchema.safeParse(input)
   if (!parsed.success) {
     if (parsed.error.issues.some((i) => i.path[0] === 'layout'))
@@ -217,7 +257,8 @@ export function applyIntent(prev: Selection, input: Intent, book: Catalog, now =
   const collecting = prev.contact.inquiry || p.quantity !== undefined || p.date || p.sample !== undefined ||
     p.perBox !== undefined || p.grams !== undefined || p.total || p.unit ||
     Object.keys(inquiryFields).some((key) => p[key as keyof typeof inquiryFields] !== undefined)
-  const contact = collecting ? syncInquiry(prev.contact, prev.needs, n) : { ...prev.contact }
+  const nextNeeds = collecting && raw.trim() ? appendInquiryChange(prev.needs, n, raw) : n
+  const contact = collecting ? syncInquiry(prev.contact, prev.needs, nextNeeds) : { ...prev.contact }
   if (p.date) contact.date = p.date
   if (contact.note.length > 300) throw Error('采购备注超过 300 字，请在确认采购页精简后重试。')
   const previewChange =
@@ -243,7 +284,7 @@ export function applyIntent(prev: Selection, input: Intent, book: Catalog, now =
     else view = 'all'
   }
   if (p.view) view = p.view
-  return { draft: d, needs: n, contact, view, focusSecond: target === 'second' }
+  return { draft: d, needs: nextNeeds, contact, view, focusSecond: target === 'second' }
 }
 
 export function designFeedback(draft: Draft, p: Intent) {

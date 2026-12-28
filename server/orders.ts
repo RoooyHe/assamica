@@ -9,6 +9,7 @@ import { renderProofs } from './proofs.ts'
 import { readSupply, schedule } from './supply.ts'
 import { deliverySummary } from '../lib/supply.ts'
 import { initAuth } from './authSchema.ts'
+import { initCrm, linkOrder } from './crm.ts'
 
 export function openStore(dir = process.env.ASSAMICA_DATA_DIR || join(process.cwd(), 'data')) {
   mkdirSync(dir, { recursive: true })
@@ -173,6 +174,7 @@ recipient TEXT,status TEXT NOT NULL,attempts INTEGER DEFAULT 0,updated INTEGER N
       FROM orderBalances b LEFT JOIN amounts USING(id);
   `)
   initCatalog(db)
+  initCrm(db)
   return db
 }
 
@@ -263,6 +265,9 @@ export function place(db: DatabaseSync, input: unknown, userId?: string) {
       state,
       now,
     )
+    // A submitted inquiry is enough to create a prospect projection.  It is
+    // intentionally kept separate from the factory's later deal confirmation.
+    linkOrder(db, id)
     const tracking = access(db, id)
     db.exec('COMMIT')
     return { tracking, id, status: state, code: 201 }

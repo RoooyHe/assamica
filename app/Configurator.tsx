@@ -76,6 +76,7 @@ import type { Ticket } from '../lib/customer'
 import './customer.css'
 import ArtEditor from './ArtEditor'
 import { orientSign, orientTitle, type Surface } from '../lib/placement'
+import { track } from '../lib/analytics'
 import './editor.css'
 
 const steps = ['选择茶品', '单品包装', '定制礼盒', '确认采购']
@@ -414,6 +415,25 @@ export default function Configurator({
       })
     return () => controller.abort()
   }, [catalog])
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('assamica:repeat-draft')
+      if (!raw) return
+      const data = JSON.parse(raw) as { config?: unknown; mode?: string }
+      sessionStorage.removeItem('assamica:repeat-draft')
+      const parsed = configSchema.safeParse(data.config)
+      if (!parsed.success) return
+      const c = parsed.data
+      quote(c, catalog)
+      const next = initial(catalog)
+      next.form = c.form; next.lot = c.lot; next.quantity = c.quantity
+      if (c.form === 'loose') next.loose.sachet = c.sachet
+      Object.assign(next[c.form], { inner: c.inner, boxed: !!c.gift, box: c.gift || next[c.form].box, pair: !!c.pair, second: c.second || '', independent: !!c.secondArt, secondArt: c.secondArt })
+      setDraft(next); setAmount(String(c.quantity)); show(c.gift ? 'all' : 'inner')
+      if (data.mode === 'new-flavor') setContact((prior) => ({ ...prior, inquiry: { ...(prior.inquiry || {}), mode: '开发新茶款', scope: prior.inquiry?.scope || '内外包装', quantity: c.quantity, form: c.form, ...(c.sachet ? { perBox: c.sachet.perBox, grams: c.sachet.grams } : {}) } }))
+      tell(data.mode === 'new-flavor' ? '已载入复购规格。新口味会使原报价失效，请补充研发要求。' : '已载入复购规格，价格按当前目录重新计算。')
+    } catch { /* ignore an unavailable session draft */ }
+  }, [catalog])
   async function share() {
     wait(true)
     try {
@@ -426,6 +446,7 @@ export default function Configurator({
       const url =
         location.origin + (process.env.NEXT_PUBLIC_BASE_PATH || '/') + '#plan=' + (await res.json()).id
       setLink(url)
+      track('plan_share', { form: config.form })
     } catch {
       report('分享失败，请稍后再试。')
     } finally {
@@ -730,6 +751,7 @@ export default function Configurator({
       return
     }
     tell('')
+    if (i === 3) track('requirement_complete', { form: config.form, quantity })
     setStep(i)
     show(i === 1 || !gift ? 'inner' : i === 2 ? (config.sachet ? 'open' : 'box') : 'all')
     panel.current?.scrollTo(0, 0)
@@ -769,6 +791,7 @@ export default function Configurator({
     </div>
   )
   async function store(next: Saved[]) {
+    track('design_save', { account: accountUser, form: config.form })
     if (accountUser) {
       const added = next.length === saved.length + 1 && !next[0]?.id
       const removed = saved.find((item) => item.id && !next.some((candidate) => candidate.id === item.id))
@@ -824,6 +847,8 @@ export default function Configurator({
       supplyRevision: delivery.data?.revision,
       estimateDate: delivery.data?.start,
     })
+    track('inquiry_submit', { form: config.form, quantity })
+    if (contact.sample) track('sample_request', { kind: contact.inquiry?.sampleKind || '待确认' })
     if (intent.current.body !== body) intent.current = { key: crypto.randomUUID(), body }
     try {
       const response = await fetch((process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/orders', {
@@ -838,7 +863,10 @@ export default function Configurator({
           delivery.retry()
           await refresh()
         }
-      } else done(data)
+      } else {
+        done(data)
+        track('order_confirm', { form: config.form, quantity })
+      }
     } catch {
       report('网络异常，请重试，当前订单不会重复创建。')
     } finally {
@@ -941,6 +969,7 @@ export default function Configurator({
                 <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
                 <AdvisorButton
                   onClick={() => {
+                    track('advisor_start', { source: 'configurator' })
                     setAdvising(true)
                     refresh().catch(() => {})
                     setExpanded(true)
@@ -1389,6 +1418,12 @@ export default function Configurator({
         {modal === 'customer' && <Customer initial={ticket} />}
         {modal === 'plans' && (
           <>
+            <section className="decisionSummary" aria-label="企业内部采购决策摘要">
+              <h3>企业决策摘要</h3>
+              <p><b>{pack.name}</b> · {quantity} {unit} · {research ? '新茶款研发，报价待厂家评估' : money(total)}</p>
+              <p>{config.gift ? '含礼盒与品牌包装，可查看 3D 效果。' : '无礼盒版本，适合控制成本或后续改配。'} {config.form === 'cake' && config.pair ? '双饼组合可用于茶品对比。' : ''}</p>
+              <ul><li>品牌与包装 {contact.inquiry?.brand || '待确认'} · {contact.inquiry?.scope || '待沟通'}</li><li>交期 {contact.date || '待商定'} · {delivery.data ? deliverySummary(delivery.data, contact.date, !!contact.sample) : '厂家交期待核实'}</li><li>风险 {issue || (research ? '研发配方、茶样、报价和排期待厂家确认' : '无已知阻塞项，仍需厂家确认起订量与最终报价')}</li></ul>
+            </section>
             <p className="muted">
               {accountUser
                 ? '当前方案会保存到你的账号，可在其他设备登录后继续使用。生成链接会将设计、背景和 Logo 保存到服务器，持链接者 7 天内可查看。'

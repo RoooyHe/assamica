@@ -15,6 +15,15 @@ const timelineEventSchema = z.object({
   field: line.max(40),
   value: timelineText,
   unit: line.max(30).optional(),
+  // Optional provenance fields are kept with older timeline rows for a
+  // compatible migration. They let the live demo explain what changed and
+  // why a previous estimate or promise is no longer valid.
+  raw: timelineText.optional(),
+  before: timelineText.optional(),
+  after: timelineText.optional(),
+  reason: timelineText.optional(),
+  invalidates: z.array(line.max(40)).max(10).optional(),
+  at: z.iso.datetime().optional(),
 }).strict()
 export type InquiryTimelineEvent = z.infer<typeof timelineEventSchema>
 export const inquiryFields = {

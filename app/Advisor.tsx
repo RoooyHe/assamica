@@ -217,7 +217,7 @@ export default function Advisor({
         (intent.layout || intent.title || intent.sign !== undefined || intent.font || intent.signFont)
       )
         intent.surface = last.surface
-      const next = applyIntent(state, intent, book)
+      const next = applyIntent(state, intent, book, undefined, text)
       const updated = describePlan(next.draft, book)
       const price = updated.total - plan.total
       const summary = updated.label + ' × ' + next.draft.quantity + updated.unit + '，' + money(updated.total)
