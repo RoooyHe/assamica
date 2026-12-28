@@ -474,7 +474,7 @@ small {
   color: #2e3b34;
   width: 16px;
 }
-select {
+.select > select {
   appearance: none;
   cursor: pointer;
   position: absolute;
