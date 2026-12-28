@@ -15,7 +15,12 @@ const themes = [
   { name: '冬日来信', code: 'CHRISTMAS', base: '#153f3a', ink: '#fbe8c7', accent: '#6d9592' },
 ] as const
 
-type Props = { card: CardDesign; change: (patch: Partial<CardDesign>) => void; embedded?: boolean }
+type Props = {
+  card: CardDesign
+  change: (patch: Partial<CardDesign>) => void
+  embedded?: boolean
+  stageOnly?: boolean
+}
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, max: number) {
   const lines: string[] = []
@@ -77,7 +82,50 @@ function cardArt(card: CardDesign, back: boolean) {
   return canvas
 }
 
-export default function CardStudio({ card, change, embedded = false }: Props) {
+export function CardControls({ card, change }: Pick<Props, 'card' | 'change'>) {
+  return (
+    <div className="cardControls">
+      <p className="muted">选择卡片主题，并填写正面祝福、品牌落款和卡背寄语。</p>
+      <div className="cardThemes">
+        {themes.map((theme, index) => (
+          <button
+            type="button"
+            key={theme.name}
+            aria-pressed={card.theme === index}
+            onClick={() => change({ theme: index })}
+          >
+            <i style={{ background: `linear-gradient(135deg,${theme.base},${theme.accent})` }} />
+            {theme.name}
+          </button>
+        ))}
+      </div>
+      <div className="cardFields">
+        <label>
+          随盒卡片
+          <select value={card.quantity} onChange={(event) => change({ quantity: Number(event.target.value) })}>
+            <option value={0}>不配卡</option>
+            <option value={1}>每盒 1 张</option>
+            <option value={2}>每盒 2 张</option>
+          </select>
+        </label>
+        <label>
+          卡片正面
+          <input maxLength={24} value={card.front} onChange={(event) => change({ front: event.target.value })} />
+        </label>
+        <label>
+          品牌落款
+          <input maxLength={16} value={card.sign} onChange={(event) => change({ sign: event.target.value })} />
+        </label>
+        <label>
+          卡背寄语
+          <textarea maxLength={120} rows={3} value={card.back} onChange={(event) => change({ back: event.target.value })} />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+export default function CardStudio({ card, change, embedded = false, stageOnly = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<{ dispose: () => void; update: (next: CardDesign, nextAngle: number) => void } | null>(null)
   const [angle, setAngle] = useState(0.35)
@@ -160,13 +208,8 @@ export default function CardStudio({ card, change, embedded = false }: Props) {
     engine.current?.update(card, angle)
   }, [card, angle])
 
-  return (
-    <section className={'cardStudio' + (embedded ? ' embedded' : '')} aria-label="贺卡 3D 设计">
-      <div className="cardStudioHead">
-        <div><h3>随盒贺卡</h3><small>3D 效果示意 · 纸张与印刷以实物为准</small></div>
-        <span className="cardBadge">{card.quantity ? `${card.quantity} 张/盒` : '不配卡'}</span>
-      </div>
-      <div className="cardStage">
+  const stage = (
+    <div className={'cardStage' + (stageOnly ? ' cardStagePreview' : '')}>
         <canvas
           ref={canvas}
           aria-label="拖动旋转贺卡预览"
@@ -186,15 +229,16 @@ export default function CardStudio({ card, change, embedded = false }: Props) {
           <button type="button" onClick={() => setAngle(0.35)}>立体</button>
         </div>
       </div>
-      <div className="cardThemes">
-        {themes.map((theme, index) => <button type="button" key={theme.name} aria-pressed={card.theme === index} onClick={() => change({ theme: index })}><i style={{ background: `linear-gradient(135deg,${theme.base},${theme.accent})` }} />{theme.name}</button>)}
+  )
+  if (stageOnly) return stage
+  return (
+    <section className={'cardStudio' + (embedded ? ' embedded' : '')} aria-label="贺卡 3D 设计">
+      <div className="cardStudioHead">
+        <div><h3>随盒贺卡</h3><small>3D 效果示意 · 纸张与印刷以实物为准</small></div>
+        <span className="cardBadge">{card.quantity ? `${card.quantity} 张/盒` : '不配卡'}</span>
       </div>
-      <div className="cardFields">
-        <label>随盒卡片<select value={card.quantity} onChange={(event) => change({ quantity: Number(event.target.value) })}><option value={0}>不配卡</option><option value={1}>每盒 1 张</option><option value={2}>每盒 2 张</option></select></label>
-        <label>卡片正面<input maxLength={24} value={card.front} onChange={(event) => change({ front: event.target.value })} /></label>
-        <label>品牌落款<input maxLength={16} value={card.sign} onChange={(event) => change({ sign: event.target.value })} /></label>
-        <label>卡背寄语<textarea maxLength={120} rows={3} value={card.back} onChange={(event) => change({ back: event.target.value })} /></label>
-      </div>
+      {stage}
+      <CardControls card={card} change={change} />
     </section>
   )
 }

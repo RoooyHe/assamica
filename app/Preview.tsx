@@ -38,6 +38,8 @@ export default function Preview({
   show,
   card,
   changeCard,
+  cardPreview,
+  onCardPreviewChange,
 }: {
   second?: Lot
   focusSecond: boolean
@@ -47,6 +49,8 @@ export default function Preview({
   show: (v: View) => void
   card: CardDesign
   changeCard: (patch: Partial<CardDesign>) => void
+  cardPreview: boolean
+  onCardPreviewChange: (selected: boolean) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     flat = useRef<HTMLDivElement>(null)
@@ -60,12 +64,11 @@ export default function Preview({
   const [sleeve, setSleeve] = useState(false)
   const [unwrapped, unwrap] = useState(false)
   const [override, overrideSecond] = useState<boolean | null>(null)
-  const [previewMode, setPreviewMode] = useState<'pack' | 'card'>('pack')
   useEffect(() => {
     unwrap(false)
     overrideSecond(null)
-    if (!config.gift) setPreviewMode('pack')
-  }, [view, focusSecond, config.form, config.pair, config.inner, config.secondArt, config.second])
+    if (!config.gift && cardPreview) onCardPreviewChange(false)
+  }, [view, focusSecond, config.form, config.gift, config.pair, config.inner, config.secondArt, config.second, cardPreview, onCardPreviewChange])
   const right = !!(config.secondArt || second) && (override ?? focusSecond)
   const pack = forms[config.form]
   const actual = failed ? 'flat' : view
@@ -162,26 +165,19 @@ export default function Preview({
     )
     return () => window.clearTimeout(timer)
   }, [actual, ready, rev, config, lot, second, unwrapped, right, sleeve])
-  const choices: [View, string][] = [
+  const choices: [View | 'card', string][] = [
     ...(config.gift ? [['all', '组合'] as [View, string]] : []),
     ['inner', pack.name],
     ...(config.gift ? [['box', '礼盒'] as [View, string]] : []),
     ['flat', '平面稿'],
+    ...(config.gift ? [['card', '随盒贺卡'] as [View | 'card', string]] : []),
   ]
+  const cardSelected = cardPreview && !!config.gift
   return (
     <section className={'preview' + (full ? ' full' : '')} aria-label="包装预览">
-      {config.gift && (
-        <div className="previewModeSwitcher" role="tablist" aria-label="主视图类型">
-          <button type="button" role="tab" aria-selected={previewMode === 'pack'} onClick={() => setPreviewMode('pack')}>包装主视图</button>
-          <button type="button" role="tab" aria-selected={previewMode === 'card'} onClick={() => setPreviewMode('card')}>随盒贺卡</button>
-        </div>
-      )}
-      {previewMode === 'card' && config.gift ? (
-        <CardStudio card={card} change={changeCard} embedded />
-      ) : <>
       <div className="ambient" />
-      <div className="previewActions">
-        <DropdownMenu modal={false}>
+      <div className={'previewActions' + (cardSelected ? ' cardPreviewActions' : '')}>
+        {!cardSelected && <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="预览工具">
               <Ellipsis />
@@ -249,7 +245,7 @@ export default function Preview({
               导出 PNG
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
         <Button
           variant="ghost"
           size="icon"
@@ -259,7 +255,11 @@ export default function Preview({
           {full ? <Shrink /> : <Scan />}
         </Button>
       </div>
-      <div className={actual === 'inner' && config.form === 'loose' ? 'viewport loose' : 'viewport'}>
+      {cardSelected ? (
+        <div className="viewport cardPreviewViewport">
+          <CardStudio card={card} change={changeCard} stageOnly />
+        </div>
+      ) : <div className={actual === 'inner' && config.form === 'loose' ? 'viewport loose' : 'viewport'}>
         {!ready && !failed && <div className="loading">正在载入包装…</div>}
         <canvas
           ref={canvas}
@@ -298,8 +298,8 @@ export default function Preview({
           }}
         />
         <div className={'sheets ' + config.form} ref={flat} hidden={actual !== 'flat'} />
-      </div>
-      {actual === 'inner' && config.form === 'cake' && (
+      </div>}
+      {!cardSelected && actual === 'inner' && config.form === 'cake' && (
         <div className="cakeTools">
           {(config.secondArt || (second && unwrapped)) && (
             <button onClick={() => overrideSecond(!right)}>
@@ -311,7 +311,7 @@ export default function Preview({
           </button>
         </div>
       )}
-      {actual === 'inner' && config.form === 'loose' && (
+      {!cardSelected && actual === 'inner' && config.form === 'loose' && (
         <div className="cakeTools bagTools">
           <button onClick={() => move({ ...pose.current, yaw: -bagAngle, pitch: -0.16 })}>正面</button>
           <button onClick={() => move({ ...pose.current, yaw: Math.PI / 2 - bagAngle, pitch: -0.22 })}>
@@ -327,7 +327,7 @@ export default function Preview({
           )}
         </div>
       )}
-      {config.gift && (actual === 'box' || actual === 'open' || actual === 'all') && (
+      {!cardSelected && config.gift && (actual === 'box' || actual === 'open' || actual === 'all') && (
         <button
           className="unbox"
           aria-pressed={actual === 'open'}
@@ -351,15 +351,20 @@ export default function Preview({
           {choices.map(([v, label]) => (
             <button
               key={v}
-              aria-pressed={v === actual || (v === 'box' && actual === 'open')}
-              onClick={() => show(v)}
+              aria-pressed={v === 'card' ? cardSelected : v === actual || (v === 'box' && actual === 'open')}
+              onClick={() => {
+                if (v === 'card') onCardPreviewChange(true)
+                else {
+                  onCardPreviewChange(false)
+                  show(v)
+                }
+              }}
             >
               {label}
             </button>
           ))}
         </div>
       )}
-      </>}
     </section>
   )
 }

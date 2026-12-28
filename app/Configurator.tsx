@@ -62,6 +62,7 @@ import Brand from './Brand'
 import DrawerGrip from './DrawerGrip'
 import Templates from './Templates'
 import Preview from './Preview'
+import { CardControls } from './CardStudio'
 import Customer from './Customer'
 import Advisor, { AdvisorButton } from './Advisor'
 import { syncInquiry, type Needs, type Selection } from '../lib/advisor'
@@ -342,6 +343,7 @@ export default function Configurator({
     setSession((s) => s + 1)
   }
   const [expanded, setExpanded] = useState(false)
+  const [cardPreview, setCardPreview] = useState(false)
   const [editingSecond, editSecond] = useState(false)
   const [makingPdf, makePdf] = useState(false)
   const [book, setBook] = useState(catalog)
@@ -376,6 +378,9 @@ export default function Configurator({
   }, [step, advising])
   const config = useMemo(() => active(draft), [draft]),
     { form, inner, gift, quantity } = config
+  useEffect(() => {
+    if (!gift) setCardPreview(false)
+  }, [gift])
   const { pack, lot, second, total, lines, edition, units } = quote(config, book),
     current = draft[form]
   const unit = purchaseUnit(config)
@@ -719,6 +724,7 @@ export default function Configurator({
   }
   function go(i: number) {
     closeAdvisor()
+    setCardPreview(false)
     if (!correct) {
       tell('采购数量需为 10 到 500 之间的整数。')
       return
@@ -960,6 +966,8 @@ export default function Configurator({
             ...currentDraft,
             card: { ...currentDraft.card, ...patch },
           }))}
+          cardPreview={cardPreview}
+          onCardPreviewChange={setCardPreview}
         />
         <aside className="configPane" aria-label="定制选项">
           <DrawerGrip expanded={expanded} set={setExpanded} />
@@ -988,17 +996,28 @@ export default function Configurator({
             />
             <div hidden={advising} className="content" data-sachets={form === 'loose' && step === 0}>
               <div className="stepHeading">
-                <h1>{[steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
-                <AdvisorButton
-                  onClick={() => {
-                    track('advisor_start', { source: 'configurator' })
-                    setAdvising(true)
-                    refresh().catch(() => {})
-                    setExpanded(true)
-                    panel.current?.scrollTo(0, 0)
-                  }}
-                />
+                <h1>{cardPreview && gift ? '随盒贺卡' : [steps[0], pack.pack + '设计', steps[2], steps[3]][step]}</h1>
+                {!cardPreview && (
+                  <AdvisorButton
+                    onClick={() => {
+                      track('advisor_start', { source: 'configurator' })
+                      setAdvising(true)
+                      refresh().catch(() => {})
+                      setExpanded(true)
+                      panel.current?.scrollTo(0, 0)
+                    }}
+                  />
+                )}
               </div>
+              {cardPreview && gift ? (
+                <CardControls
+                  card={draft.card}
+                  change={(patch) => setDraft((currentDraft) => ({
+                    ...currentDraft,
+                    card: { ...currentDraft.card, ...patch },
+                  }))}
+                />
+              ) : <>
               {!modal && updateMessage}
               {step === 0 &&
                 selection &&
@@ -1337,6 +1356,7 @@ export default function Configurator({
                 </>
               )}
               {notice && <p role="alert">{notice}</p>}
+              </>}
             </div>
           </div>
           <footer>
