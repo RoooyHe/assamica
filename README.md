@@ -1,320 +1,111 @@
-# Assamica · 普洱茶 3D 定制与采购
+# Assamica
 
-**首版目标**　客户在同一页看实物效果、搭配茶品和包装、核对费用，最后把一份可以复核的采购需求单发给厂家。厂家据此确认货源、印刷稿、交期和成交价。
+[![CI](https://github.com/RoooyHe/assamica/actions/workflows/tea.yml/badge.svg)](https://github.com/RoooyHe/assamica/actions/workflows/tea.yml)
 
-本地版本支持 **单厂家、单款多套、免登录询价**。单饼或单袋可以选配礼盒。双饼礼盒内含两饼可分别指定批次的茶，支持共用或分别设计棉纸。提交后保留单号，暂不收款、不自动扣库存、不直接排产。以下规格、价格、起订量和时效均为设计示例，需由厂家确认。
+Assamica is a Next.js workspace for configuring, quoting, and managing custom Pu'er tea products. Customers can preview tea cakes, loose tea, packaging, and gift boxes in 3D, then submit an inquiry. Manufacturers can manage the catalog, production workflow, fulfillment, and customer follow-up from the admin workspace.
 
-## 本地运行
+> The included catalog, prices, images, and lead times are demonstration data. Confirm product details, packaging dimensions, pricing, supply, and delivery dates with the manufacturer before using this project for real orders.
 
-使用 Node.js 24。首次在项目目录执行 `npm ci`，再运行 `npm run dev`，打开[鲜普活茶首页](http://127.0.0.1:3000)或[直接进入选配器](http://127.0.0.1:3000/#studio)。运行 `npm test` 验证导购、计价、订单与邮件。可通过 `npm run build` 构建生产包，停止开发服务后用 `npm start` 本机运行。
+## Highlights
 
-### 首页和场景导购
+- **Customer storefront** for tea cakes and loose tea, with packaging, gift-box, material, finish, and quantity options.
+- **3D and flat previews** with editable text, logo, background, templates, mixed tea sets, and downloadable proof images.
+- **Quote and inquiry flow** that revalidates the catalog and recalculates the total on the server before saving an order snapshot.
+- **Optional AI purchasing advisor** using local rules by default or a compatible Chat Completions endpoint.
+- **Customer order center** for order lookup, proof delivery, production progress, shipping updates, payment records, after-sales requests, and invoices.
+- **Manufacturer workspace** for catalog publishing, pricing rules, supply planning, production, costing, shipping, CRM follow-up, billing, and metrics.
+- **SQLite persistence** for local development, including order snapshots, generated proofs, and background mail tasks.
+- **Email preview by default**. SMTP delivery is opt-in and can be processed with the worker command.
 
-首页展示鲜普活茶、采购场景与企业定制流程。「智能导购」按用途、数量、总预算和生熟偏好，在已发布的批次中选择符合预算的优先包装，再取该包装下价格最低的可售批次。商务送礼优先布纹纸单饼礼盒，可调整为哑光纸。员工福利比较每盒 10、8、5 包的散茶礼盒。酒店民宿按单包估价，品牌代工以无盒棉纸茶饼起步。预算不足会标明差额，采购数量保持不变。
+## Screenshots
 
-进入 3D 后可以继续询问 AI 采购顾问。用途与打样意愿随方案写入采购备注，预算仅在本次页面内用于比价。点击左上角「添茶」返回首页，未保存的改动会随选配器关闭而丢失。已有的 `#plan=` 方案链接可直接打开选配器。
+- [Storefront preview](docs/preview.png)
+- [3D configurator](docs/configurator.png)
+- [Manufacturer workspace](docs/admin.png)
+- [Customer order center](docs/customer.png)
+- [Operations metrics](docs/metrics.png)
 
-鲜普活茶的紧压茶分类参照[云南省市场监督管理局公开资料](https://amr.yn.gov.cn/__local/C/09/AF/58DA27C7AC4C712E2D17A7692C9_E70A0C58_1B7273.pdf#page=34)。首页图片为 AI 生成的概念图，散茶小袋属于另列的代工选项。正式对外使用前请由厂家核对产品、批次及实物包装。
+## Tech stack
 
-### 直接选配
+- Next.js 16 with the App Router and TypeScript
+- React 19 and Tailwind CSS 4
+- Three.js for interactive previews
+- SQLite for local data and order workflows
+- Nodemailer for optional SMTP delivery
+- Sharp, `@napi-rs/canvas`, and `pdf-lib` for proofs and documents
 
-1. 在「选择茶品」切换饼茶和散茶，分别设置包装标题。通过「我的方案」保存和恢复配置，联系方式不写入浏览器方案。
-2. 在「定制礼盒」调整盒面或去掉礼盒，查看费用明细。示例起订 10 套，上限 500 套，满 100 套茶价打 95 折。
-3. 在「确认采购」用测试姓名和 `buyer@example.com` 预览采购单。确认后生成单号，可从结果窗口下载附带包装校样的 `.eml` 邮件草稿。预览模式没有真实收件人，**不会对外发信**。
+## Requirements
 
-### AI 采购顾问
+- Node.js 24 or newer
+- npm
 
-在任一选配步骤点击「AI 采购顾问」，可连续输入以下需求。
+## Quick start
 
-1. 「给员工发福利，300 盒，预算 3 万元，每盒不超过 90 元」
-2. 「换成勐海熟茶，散茶每盒 10 包，每包 5 克」
-3. 「礼盒改为朱砂红，标题烫金」「打开礼盒」
-4. 「自有品牌，需要打样，下个月 15 号送到上海」
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
 
-明确的改配指令直接更新当前方案，可以撤销上一步。顾问按在售批次和常用装量比较最多三套候选方案，选中后才替换当前方案。总预算与单价上限同时存在时取较低上限，输入「取消预算」可清除。预估包含制版等费用，不含税运，不承诺供量及交期。点击「核对采购需求」可检查交期和备注。预算不自动写入采购单。对话仅在当前页面保留，提交仍需用户手动确认。
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The main routes are:
 
-默认使用浏览器内的中文规则。打开[厂家工作台](http://127.0.0.1:3000/admin)的「AI 设置」即可接入兼容 Chat Completions 的模型。
+- `/` — customer storefront
+- `/#studio` — configurator
+- `/admin` — manufacturer workspace
+- `/login` — customer and manufacturer sign-in
 
-1. 填写 API 地址、模型名称和服务商密钥。可填完整接口路径，域名后会自动补上 `/v1/chat/completions`，以 `/v1` 结尾则补上 `/chat/completions`。远程服务使用 HTTPS，本机 HTTP 服务可填 `http://127.0.0.1:端口/v1`。无需鉴权时可留空密钥。
-2. 点击「测试连接」会使用当前表单发送一次模拟采购请求，检查模型能否正确提取 100 盒的数量，并显示耗时。测试不保存配置，服务商可能收取请求费用。更换接口地址时需重新输入密钥或勾选「清除原密钥」。
-3. 勾选「保存后启用模型」并保存，无需重启或发布目录。已打开的选配器切回窗口或重新打开顾问即可更新。取消勾选后保存可切回本地规则。首次保存前兼容 `ASSAMICA_AI_URL`、`ASSAMICA_AI_MODEL` 和 `ASSAMICA_AI_KEY` 环境变量，后台保存后优先使用数据库配置。
+The development server listens on localhost. Keep it private when the admin key is empty.
 
-密钥通过服务端加密后存入 SQLite，后台仅显示是否已设置。迁移时需妥善保管数据目录下的 `.advisor-key` 文件，丢失后需重新填写 API 密钥。请在公网部署时为模型接口配置访问频率及费用上限。
+## Useful commands
 
-启用模型后，服务端发送当前输入、追问、选配摘要、采购偏好与候选方案，不读取联系方式字段、图片或手写备注。请勿在对话里输入敏感信息。模型只提取结构化意图，目录匹配、计价和提交沿用现有代码。接口失败、超时或返回格式无效时会退回本地规则。
+```bash
+npm run dev       # start the local development server
+npm test          # run the Node test suite
+npm run build     # create a production build
+npm start         # run the production build locally
+npm run worker    # process queued mail tasks once
+```
 
-### 查单、交付原稿与经营看板
+## Configuration
 
-- 新订单回执提供单号和 32 位查询码。客户可在「我的订单」跨设备查单和上传原稿，选择「在本机记住」才会将凭据保存在当前浏览器。请勿在公用设备保存，也不要转发凭据。旧订单没有查询码，仍可由厂家在后台跟进。当前没有自助找回功能。
-- [客户中心](docs/customer.png) 显示订单摘要、业务状态变化、生产进度、打样进度和原稿信息。查询码通过请求头传递，不写进链接、分享二维码或邮件。客户查询接口 `POST /api/customer` 使用 `X-Order` 和 Bearer 查询码验证单笔订单，不返回联系方式、内部备注、审批原因或原文件。
-- 订单提交后，单品、独立设计的第二饼和盒盖可各交一份单帧 PNG 或 JPEG，每份最多 12 MiB、4800 万像素。原文件保留元数据并独立存入 SQLite，默认总额度 1 GiB。仅厂家凭管理权限下载。替换会覆盖旧文件，版本冲突需刷新。待审批、已通过或已关闭时锁定，退回后可更新。原稿不改变校样，印前须由厂家复核尺寸、内容和色彩。
-- [经营看板](docs/metrics.png) 按北京时间的自然日统计最近 7、30 或 90 天提交的订单，演示单与正式询价分开。询价总额取提交时的预估，包含已关闭单。完工毛利另按已录入的成交金额汇总。包装需求按套统计。
-- 「我的方案」中生成分享链接时，浏览器会在本地生成可保存的二维码，扫码打开同一份七天有效方案。只分享设计及预览素材，不含交付原稿。
+Copy `.env.example` to `.env.local` and set only the values needed for your environment.
 
-### 面纸、自定义背景和厂家打样
-
-- 在「定制礼盒」选择哑光纸、布纹纸或珠光纸，模拟盒盖纹理与光泽。哑光纸包含在盒价中，布纹纸每盒另加 ¥6，珠光纸每盒另加 ¥9。厂家可在「费用规则」修改这两项示例费用，双饼仍按一个盒计费。
-- 在「Logo、背景与排版」上传正面背景。图片居中裁切，覆盖内置图案，保留文字和 Logo。选择「恢复图案」或重新应用风格模板会清除当前面的背景。分享链接和采购单会包含预览图，原图可在查单后单独交付。[排版示例](docs/custom-bg.png) · [报价样例](docs/material.pdf)
-- 厂家在「包装模板」组合已有的配色、图案和字体，可增改、移除并预览 1–12 款模板。每款名称唯一，保存到草稿后还需确认发布。改动与批次、价格共用版本控制，已存订单和方案保留原有参数。
-- 厂家在「采购订单」打开详情，展开「打样审批」，登记样品编号后送审。退回需填写原因，新样品须用新编号送审。确认通过后结束该单审批。关闭的订单不可审批。审批历史独立于业务跟进和校样原件，当前由厂家内部操作，不代表客户签字或自动排产。[审批示例](docs/sample-review.png)
-- 审批接口 `PATCH /api/admin/orders?review=1` 仅供后台调用，提交 `id`、上次记录序号 `seq`、样号 `sample`、状态 `decision` 和说明 `reason`。序号过期或流程不允许时返回 409。演示单永不外发。正式模式下向厂家发送订单号和打样状态，审批说明与跟进备注留在后台。
-
-### 双饼独立设计、模板与报价
-
-- 在「单品包装」编辑第一饼。进入「定制礼盒」后选双饼和「独立设计」，再分别编辑第二饼与礼盒封面。第二饼初始复制第一饼的文字和 Logo，启用后可单独修改全部选项。两张独立棉纸和盒盖按三面计制版，哪一面选烫金就按该面实际印次计费。回到共用模式会保留本机草稿，提交和分享只包含启用的设计。
-- 「山岚」「青篁」「朱霞」「夜澜」模板改变底色、图案和字体，保留文字、Logo、位置与工艺。饼茶单品视图可选择「查看裸饼」，按生熟工艺显示程序化茶叶纹理，仅用于外观示意。
-- 「确认采购」可先下载 [PDF 报价样例](docs/estimate.pdf) 所示的 A4 预估报价单。下载前复核目录版本，由浏览器生成图片型 PDF，不带联系信息，不创建采购单。每次正式提交仍由服务端核算。
-- [双饼开盒示例](docs/independent.png) 配置为易武生茶和熟茶各 20 饼，两张棉纸独立设计，第二饼烫金，示例合计 ¥5,560。后台和邮件分别提供第一饼、礼盒和第二饼三张校样。第二饼图像存于附表 `extraProofs`，历史单无需转换。
-
-### 混装、分享与效果图
-
-- 在「定制礼盒」选择双饼后，可为第二饼选择另一在售批次。两款分别按每套一饼计价，折扣门槛仍按套数计算。混装默认共用「双茗」棉纸，采购单会要求厂家另贴批次标签。客户自填文字仍需核对。
-- 「导出 PNG」保存当前角度的 3D 效果图，长边 3000 像素。平面视图导出原画布拼图。两者都仅供校样。[查看混装导出示例](docs/mixed.png)
-- 「我的方案」可生成有效期 7 天的链接。任何持链接者可查看该套设计及 Logo，链接不包含采购人信息。分享使用独立随机标识，读取后按当前目录计价。仅本机运行时无法跨设备访问。
-- `POST /api/share` 只接受选配配置，`GET /api/share?id=…` 按标识读取。SQLite 仅容纳 500 个活跃链接，过期数据随下次访问清理。正式开放前需加入访问限流和撤销功能。
-
-### Logo、排版和双饼装
-
-- 在「单品包装」或「定制礼盒」打开「Logo、背景与排版」，上传不超过 4 MB 的 PNG、JPEG 或 WebP，建议用透明背景。标识替换该面正面的品牌字样。浏览器先将长边缩至最多 320 像素，该步骤仅保留预览像素。请在「我的订单」另行交付原稿。
-- 拖动标题、落款和 Logo，或用滑杆调整大小和位置。选中后可用方向键微调，标题可改横排或竖排。检查是否遮挡产区、净含量等信息后点「应用设计」。两面的设计独立保存。
-- 选择饼茶后，在「定制礼盒」选择「双饼礼盒」。起订和折扣按套数计算，茶、棉纸及单品烫金按实际饼数计算，盒及盒面烫金按套计算，制版按设计面一次收取。
-- 例如按默认示例价订 20 套双饼礼盒，彩印不烫金，共 40 饼、净重 14.28 kg。茶价 ¥120 × 40，棉纸 ¥3 × 40，礼盒 ¥32 × 20，制版 ¥80 × 2，合计 ¥5,720，税运另议。
-
-[棉纸排版](docs/layout.png) · [双饼开盒](docs/twin-box.png) · [组合效果](docs/twin-set.png) · [订单跟进](docs/order.png)
-
-### 供货与交期
-
-- 厂家在「供货与交期」中维护原料、包材总库存、产能与周期。系统从总库存扣除确认单锁定量后计算可用量。库存不能低于已锁定量，日产能不能低于当日及未来已安排的单日用量。首次保存前展示示例测算，保存后新增批次需补录库存。
-- 以北京时间确认日为起点，经过额外排队、打样和生产准备后，逐日使用饼茶或散茶产线的剩余产能。两条产线独立，同日可安排多单，单笔可跨日。生产日期按完成当日产量的日期标注，最后生产日加礼盒、烫金和运输时长得到预计到货日。各项按自然日计算，打样、礼盒、烫金按需各计一次，未额外计算样品消耗、节假日或客户审稿等待。
-- 智能导购、AI 采购顾问和 3D 选配器共用期望到货日和打样要求。选配器底部可查用时和替代方案。原料或包材不足时不承诺到货日。更换同工艺批次、减少包数或采购数量、取消礼盒等调整都需采购商主动采用。
-- `GET /api/admin/supply` 和 `PUT /api/admin/supply` 读写厂家配置并返回锁定与排期概览。公开的 `POST /api/delivery` 根据剩余库存与排期返回供货结论、用时及替代报价，不返回其他订单或库存明细。提交询价时重新核算并保存快照，询价不预占资源。
-
-### 订单确认与释放
-
-- 在「采购订单」中选择「已确认」，核对用料、生产日期及到货日，点击「确认订单并锁定排期」。服务端通过 SQLite 写事务校验库存、排期版本和订单版本，原子保存跟进状态和占用记录。库存不足、产线暂停或批次下架时拒绝确认。客户可在「我的订单」查看已确认排期。
-- 取消或关闭只释放未领库存和未完成排期，其他订单的日期保持不变。额外排队天数只填系统外的等待时间。历史确认单不自动追溯锁定，请先核对以往手工扣减，再按需补排。演示单同样会锁定和扣减本库库存，试产请使用独立的 `ASSAMICA_DATA_DIR`。
-
-### 生产领料、退料与完工
-
-- 在已排产订单的「生产与核销」中按采购单位（套、盒或包）输入本批数量，按确认单配方等比例计算两款茶料及包材。首次领料进入「生产中」，原稿随之锁定。领料同时减少总库存与锁定量，不再扣减可用库存。
-- 登记完工或退料以净领料减去完工量为上限。完工按生产日从早到晚核销排期，不重复扣料。全部完工后自动进入「已完工」。在产退料回库并重新锁定给本单。尚无完工记录且全部退回时恢复「已确认」。取消或关闭后的退料直接恢复可用库存。已有净消耗的订单不能重新确认。
-- 生产流水按笔保存数量、对应材料清单、内部说明与时间。客户打开订单时每 3 秒自动刷新完工比例、在制量和各批完工记录。后台标签页切回前台时立即刷新。
-- `PATCH /api/admin/orders?production=1` 接收 `id`、订单版本 `revision`、操作 `action`（领料、退料或完工）、整数 `quantity` 和可选内部备注 `note`。写事务内校验订单版本、可操作数量与库存上限，冲突返回 409，重新读取订单后再操作。
-
-### 生产损耗、补领与完工成本
-
-1. 在「供货与交期」展开「内部成本设置」，按批次录入原料单价（元/千克）、包材单价（元/件）及加工等费用（元/饼或元/包），随供货设置保存。首次确认订单时保存本单成本基准，后续调价不影响已确认订单。缺项可在订单中补录一次，零成本需明确填 0。
-2. 在已领料订单的「损耗与补领」中选择物料。茶料按整数克、包材按整数件登记。损耗只核减在制余料，不重复扣仓库库存。补领限于未补损耗，从可用库存出库。未补齐时仅能完工或退回物料齐全的数量。取消后退料仅退实际剩余物料。
-3. 在「成本与毛利」录入该订单的成交金额、实际单价及整单人工、制版等生产费用。实际价留空时沿用预估值。金额以分存储，各物料按净出库量乘以单价后取整到分。净出库量为领料加补领减退料，已含损耗。损耗成本单独展示，不再次计入总成本。
-4. 最后一批完工时自动核算并保存结果。完工后修改实际成本或成交额会重新核算。订单毛利为成交额减材料成本和生产费用，未另计税费、运费和期间费用。综合毛利率按总毛利除以总成交额计算，分母为零时显示横线。未录成交额按报价测算，未录成本显示待补录，两者均不进入实际汇总。
-
-生产接口 `PATCH /api/admin/orders?production=1` 的「损耗」「补领」操作另需 `material`（订单茶批次或包材键）。成本接口 `PATCH /api/admin/orders?costs=1` 接收 `id`、`revision`、`standard`、`actual` 和 `revenue`。成本、内部说明和毛利仅在厂家后台提供。
-
-### 成品入库、发货与收货
-
-- 最后一批完工后，系统按采购单位（套、盒、包）整单入库。每单成品单独管理。SQLite 视图 `finishedGoods` 从完工流水和包裹计算入库日期、入库量、在库量和签收量，历史完工单自动纳入。发货扣减成品，不再扣原料和包材。
-- 在「采购订单」通过「发货管理」筛选未关闭订单，或按运单号搜索。打开订单，在「成品与发货」中填写本批数量、物流公司和物流单号。每个包裹一张运单，同一物流公司不能重复使用单号。已开始发货的订单需等全部包裹确认收货后关闭。已关闭但从未发货的完工单可恢复到已完工。
-- 厂家在各包裹下点「更新物流」登记节点，说明文字会展示给客户。客户进入「我的订单」查看在途数量、运单和物流轨迹。页面可见时每 3 秒刷新一次。收到实物后逐包确认，重复提交不会重复计数。快递显示已送达时，仍需客户自行确认收货。
-- 厂家接口 `PATCH /api/admin/orders?shipping=1` 需要 `id`、`revision`。发货传 `action=ship`、`quantity`、`carrier`、`waybill`。记录物流传 `action=track`、包裹序号 `seq`、`stage`、`description`。客户用本单查询码及 `X-Order` 请求 `PATCH /api/customer`，JSON 正文仅含包裹序号 `seq`。
-
-#### 可选物流回调
-
-默认使用厂家手动更新。若已有物流服务，设置独立的 `ASSAMICA_LOGISTICS_KEY` 后重启，由服务端适配器通过 HTTPS 向 `POST /api/logistics` 推送 JSON。请求头使用 `Authorization: Bearer <ASSAMICA_LOGISTICS_KEY>`。未配置时接口关闭。仅填写运单号不会自动向承运商查询。
-
-| 字段 | 内容 |
+| Variable | Purpose |
 | --- | --- |
-| carrier、waybill | 与发货记录对应的物流公司和运单号 |
-| stage | 已揽收、运输中、派送中、已送达或物流异常 |
-| description | 可选，客户可见，最多 160 字 |
-| eventId | 此运单内唯一的事件编号，重试沿用同一编号 |
-| occurredAt | 节点发生时间，Unix 毫秒时间戳 |
+| `ASSAMICA_DATA_DIR` | Directory for the SQLite database and stored order files. The default is `data/`. |
+| `ASSAMICA_MAIL` | Use `preview` for local previews or `smtp` for real mail delivery. |
+| `ASSAMICA_ADMIN_KEY` | Shared key accepted by protected admin APIs during local integration. |
+| `ASSAMICA_ADMIN_EMAIL` | Email address promoted to the administrator role after verification. |
+| `FACTORY_EMAIL`, `MAIL_FROM`, `SMTP_*` | Factory recipient, sender identity, and SMTP connection settings. |
+| `ASSAMICA_AI_URL`, `ASSAMICA_AI_MODEL`, `ASSAMICA_AI_KEY` | Optional initial settings for a compatible Chat Completions service. Settings saved in the admin workspace take precedence. |
+| `WECHAT_APP_ID`, `WECHAT_APP_SECRET`, `WECHAT_REDIRECT_URI` | Optional WeChat website login. |
+| `ASSAMICA_LOGISTICS_KEY` | Optional bearer token that enables the logistics callback endpoint. |
 
-回调按包裹验证时间和状态顺序。相同事件重复推送只记录一次。回调无法代客户确认收货。
+For production, configure real authentication, HTTPS, request limiting, backups, mail delivery, and access controls. Do not commit `.env.local`, the SQLite database, generated proofs, or customer data.
 
-### 售后与退换货
+## Mail and background jobs
 
-- 客户在「我的订单 → 退换与补发」选择已确认收货的原包裹，按剩余数量申请退货、换货或补发。审核中、处理中和已完成的数量占用额度，拒绝后释放。每次可附 3 张以内的 JPG、PNG、WebP 静态照片，每张最多 6 MB、4800 万像素。服务端按方向旋转，最长边缩至 1600 像素以内，转存为无原始元数据的 JPEG。照片保存在订单数据库中，仅通过厂家或对应订单的鉴权接口按需读取。
-- 厂家在「采购订单 → 售后管理」按待审核、处理中、已结束筛选订单。审批意见对客户可见，请在同意退换时提供寄回地址和要求。客户可提交寄回单号。厂家收到整批退品后一次验收，填写合格入库数量、退回运费及处理费，剩余数量计为报损。退货时填写应抵减金额，在线下退款后单独登记实际退款。换货验收后发出新品，补发通过审核后即可发出。
-- 原单待发量只取完工数量减原单发货量。在库量另加本单合格退品净余量。售后发货可领用本单合格退品，余量由厂家另行备货，填入另备商品成本和运费，不重复计算领用成本。售后包裹沿用物流跟踪与签收功能，签收后售后完成，不增加原单发货和签收数量。
-- 调整后实际成本为原生产成本减去合格退品净余量按整单平均生产成本折算的金额，再加退回处理费、另备商品成本及运费。报损不抵扣，不冲销原材料。退款冲减成交金额（缺省用报价），订单及经营看板同步更新毛利。成本基准缺失时仍需补录，后续修改实际成本会重算退品价值。
-- 客户提交使用 `POST /api/customer?service=1`，表单字段为 `seq`、`kind`、`quantity`、`reason`、当前售后单总数 `previous` 和可重复的 `photo`。寄回使用同路径 PATCH，提交 `num`、`carrier` 和 `waybill`。厂家通过 `PATCH /api/admin/orders?service=1` 提交订单号、版本号和售后操作，字段见 `lib/service.ts`，金额单位为分。
+Local development uses preview mode and does not send orders externally. To enable SMTP delivery, configure the mail variables, set `ASSAMICA_MAIL=smtp`, and restart the application. Run `npm run worker` from a scheduler or deployment worker to retry queued messages. The worker and the web process must use the same `ASSAMICA_DATA_DIR`.
 
-### 订单收款和财务对账
+## Data and operational notes
 
-1. 在「厂家后台 → 采购订单 → 财务对账」选择正式单或演示单。默认汇总全部类型，金额涵盖当前筛选结果的所有页，可按订单、流水号和收款状态查询。默认定金 30%、尾款 70%，可设置 0 到 100 的整数百分比。修改默认值只影响之后首次确认的订单。
-2. 确认订单后，打开「收款与对账」可单独设置成交金额和定金比例。金额与「成本与毛利」共用，未填时按报价。定金按抵减前金额四舍五入到分，剩余金额计入尾款，收款优先抵定金，退货抵减优先冲减尾款。付款情况不会自动阻止生产或发货。
-3. 在客户「我的订单 → 付款进度」输入金额、付款方式和流水号，上传一张不超过 6 MB 的 JPG、PNG 或 WebP 凭证。请遮挡无关信息，妥善保管单号和查询码。图片经校验、转码后保存在订单数据库，仅厂家和本单客户可按需查看。
-4. 厂家筛选「凭证待核」，查看凭证并与实际到账记录核对。确认后自动生成收款流水，退回时需填写原因，客户可重提。没有待核凭证时可以直接分批登记线下收款。每笔收退款需使用唯一流水号或收据编号，不能超收、超退。所有操作仅记账，不发起转账，不直接读取银行或支付平台的流水。
-5. 退货验收后，抵减金额自动扣减应收和毛利计算中的收入。线下实际退款后，在「收款与对账」对应售后单分批登记，退款不再重复冲减收入。已取消订单应收为零，可退回原实收余额。历史已登记退款自动迁移一次，若旧订单缺少收款流水，需核对并补登原始收款。
-6. 应收等于成交金额或报价减去售后抵减。净实收等于累计到账减去实际退款。应收大于净实收的差额为未收，净实收大于应收的差额单列为待退款。客户页面可见时每 3 秒更新，待核凭证暂不计入实收。
+- The server recalculates and validates submitted configurations. Client-side totals are only estimates.
+- Customer query codes and authenticated sessions protect order access. Treat them as secrets.
+- Proof images and 3D models are communication aids. The manufacturer must approve dimensions, copy, colors, and print files before production.
+- The default catalog is fictional demonstration content. The application does not connect to payment providers or automatically place production orders.
+- The detailed Chinese product and architecture notes are available in [`docs/README.zh-CN.md`](docs/README.zh-CN.md). API and data-contract notes are in [`docs/contracts.md`](docs/contracts.md), and authentication notes are in [`docs/auth.md`](docs/auth.md).
 
-客户端使用 `POST /api/customer?billing=1` 提交表单，包含以元表示的 `amount`、`method`、`reference`、`image`。厂家使用 `PATCH /api/admin/orders?rate=1` 保存默认比例，使用 `PATCH /api/admin/orders?billing=1` 发送 `id`、`revision` 和 `lib/billing.ts` 中定义的操作，厂家接口金额以分为单位。
+## Project layout
 
-### 开票申请与发票管理
-
-- 厂家确认订单后，客户在「我的订单 → 发票管理」填写企业或个人抬头、发票类型和金额。企业抬头需填税号，可补充地址、电话、开户行和账号。联系邮箱选填，仅供联系。每笔申请保存独立快照，再次申请自动带入本单最近一次信息。请妥善保管查询码，持有单号和查询码即可查看本单开票资料和下载发票。
-- 可按整单或分次申请。开票额度以当期订单应收为准，与支付进度分开。已开票为已交付且未整票冲红的票面金额合计。未开票为应收减已开票，最低为零。可申请金额还需扣掉待审核和待开票申请。客户可在审核前撤回，厂家可填写原因退回未交付的申请。
-- 厂家在「采购订单 → 发票管理」筛选待审核、待开票、部分开票、已全开和异常订单，可查询票号。审核通过后，先在外部开具发票，再核对抬头、税号、金额和票号，登记号码并上传单份未加密的 PDF（最大 10 MB）。系统检查文件可读性、票号及文件重复情况，不核验票面真实性，不自动开具发票或发送邮件。
-- 客户页面自动刷新进度。开票后客户与厂家均可下载原始 PDF。文件存放于订单数据库，经过权限校验后以附件返回。数据库备份包含开票信息和发票文件。
-- 退货、取消订单或改价导致已开及申请中金额超过应收时，订单标记「开票异常」，暂停继续审核和开票。可退回待处理申请。已在外部完成整票冲红的发票，可登记红字发票号码、文件及原因，保留原票，并按调整后的余额重新申请。系统只记录整票冲红，不执行税务操作。
-
-### 礼盒、烫金与厂家后台
-
-- 组合或礼盒视图中点「打开礼盒」查看已选茶品和对应内托，再点「合上礼盒」。可在动画中途反向操作。系统开启减少动态效果后直接切换开合状态。平面预览不显示开合。
-- 单品和礼盒均可单独选择「标题烫金」。默认每次烫金另收 ¥2，取消礼盒会同步移除盒盖的制版费与烫金费。转动 3D 模型查看光泽变化，平面校样只模拟金色，不包含印刷分色版。
-- 打开 [厂家工作台](http://127.0.0.1:3000/admin)，按产地、年份、编号或上架状态查找商品。可新增、编辑、上下架批次，每个批次分别维护饼茶与散茶的成品单价。下架同时停用该批次的两种规格。首批 36 条数据为虚构示例。
-- 商品批次可按产地、产区或年份分组折叠，点击表头排序（移动端使用独立的排序字段与升降序控件），按状态、产地、产区、工艺、树种、年份组合筛选，搜索支持产地、山头、树种、茶款名称和资料出处；勾选后可批量上架或下架。可复制既有批次为新草稿，草稿改动在行内标出并显示改动前后数值，可单独撤销。发布前可核对产地、产区、山头、树种、价格系数及公开产品资料的逐项变化，点击顶部版本号可查看最近 50 次发布记录。
-- 「费用规则」维护印刷、礼盒、制版、烫金单价以及批量折扣。先保存至当前页面的草稿，再点「发布更改」核对并确认。草稿未发布前不会影响选配器，刷新页面会丢弃草稿。茶叶单价打折后四舍五入至分，最低一分，随后乘实际饼数或袋数。
-- 发布写入 SQLite 的 `catalogs` 版本表。切回选配器时会检查目录变化，提交前服务端再次核价。版本冲突时需更新目录重新确认。历史采购单、邮件、校样不会随新版本改变。
-
-- 「采购订单」按单号、采购人、产地或批次搜索，按跟进状态筛选。打开订单可下载校样和邮件草稿、更新跟进状态并追加内部备注。「生产中」和「已完工」由生产操作自动更新。跟进记录与邮件投递状态独立，保存记录不会发送邮件或修改原采购单。
-
-开发服务器默认只监听本机。未设置 `ASSAMICA_ADMIN_KEY` 时，开发模式下可通过 localhost 或 127.0.0.1 直接管理，勿转发开发端口。生产模式默认关闭管理接口。联调时可在 `.env.local` 设置独立的长随机英文数字密钥并重启服务，在工作台输入密钥。密钥只在当前页面内存中使用，刷新后重新登录。上线前需接入正式的身份管理、权限、审计和请求限流。
-
-### 实现范围
-
-- `app/Configurator.tsx` 管理四步选配。`lib/catalog.ts` 包含示例批次和前后端共享的计价与校验规则。每种形态先提供一种克重。
-- `lib/scene.ts` 直接使用 Three.js 生成可旋转的模型。`lib/giftBox.ts` 定义翻盖、内衬和内托，`lib/finishes.ts` 模拟棉纸纤维和烫金反射。`lib/artwork.ts` 定义浏览器及服务器共用的排版和图案。浏览器不支持 WebGL 时显示平面稿。模型使用近似比例，未按厂家刀版校准。
-- `GET /api/catalog` 返回当前在售批次与费用。`GET /api/admin/catalog` 返回可编辑目录，`PUT /api/admin/catalog` 校验并发布整版目录。可通过 `ASSAMICA_DATA_DIR` 指定独立测试数据库目录，Web 和 worker 必须指向同一目录。
-- `GET /api/admin/orders` 支持 `q`、`state`、`page` 查询，每页 20 条。传 `id` 查询详情，同时传 `download=1` 下载邮件草稿。`PATCH /api/admin/orders` 接收 `id`、`revision`、`state` 和 `memo`，以追加方式保存跟进记录。若其他人已更新该单，返回 409，需重新打开核对。以上操作与目录管理共用管理员鉴权。
-- `POST /api/orders` 接收配置、联系信息、报价版本、预期金额和提交键。服务器校验并重新计价，以 SQLite 事务保存单据、JPEG 校样和邮件任务，数据库位于 `data/assamica.sqlite`。数据库含联系方式，仅适合本地测试，勿提交到版本库或公开目录。
-- `server/proofs.ts` 负责生成附件与预览草稿。楷书字体随依赖提供，宋体和黑体依赖本地环境。客户端与服务器的字体回退可能不同，校样仅供沟通，印刷稿需要人工校对。
-
-### 厂家联调
-
-复制 `.env.example` 为 `.env.local`，填写厂家确认的收件地址、发件身份与 SMTP 配置。仅在需要真实投递时切换 `ASSAMICA_MAIL=smtp` 并重启应用。运行 `npm run worker` 会向配置好的收件人发送所有到期的待发送任务，处理完退出。正式模式下，新单和打样审批会在接口返回后尝试发信。需另行定时运行该命令补发中断任务和重试临时拒收的邮件，历史预览单永远不会发信。明确的临时拒收按 1、5、30 分钟重试，结果不明转人工核查。服务商受理与投递成功需区分。
-
-下面各节和 [接口契约](docs/contracts.md) 描述目标架构。真实批次与价表、独立报价和校样接口、PostgreSQL、投递回执、限流与分角色权限控制尚未落地。上线前还需校对实物尺寸。
-
-## 1　客户怎么选
-
-桌面端参考汽车选配器。左侧约 65% 固定展示商品，右侧约 35% 分步选配，底部常驻当前数量、预估总价、费用明细与下一步。手机端把预览固定在上方，编辑文字时允许收起预览，底部保留报价和主操作。全程可以返回修改，已有设计随对应包装保留。
-
-| 步骤 | 客户操作 | 预览与规则 |
-| --- | --- | --- |
-| 01 茶品 | 选饼茶或散茶、克重、生熟、产区／山头、原料年份、海拔、树龄 | 切换对应的产品模型。按在售批次联动筛选，显示可采购数量及该规格的茶价 |
-| 02 单品包装 | 饼茶选棉纸，散茶选独立袋。选模板、配色、字体，编辑品名和落款 | 自动推近到正面，支持旋转、缩放、平面校稿。净含量等固定信息随茶品更新 |
-| 03 礼盒 | 选择不配盒或兼容的盒型，独立设置盒面风格和文字 | 在组合、单品、礼盒之间切换。可显式复制单品文案到盒面，之后各自编辑 |
-| 04 核对与提交 | 调整套数，核对每项费用、包装效果和文案，填写联系人、联系方式、期望交期与备注 | 展示起订限制、有效期和待确认项。明确点击「发送采购单给厂家」后显示单号及通知状态 |
-
-**切换规则**　从饼茶改为散茶时，在草稿中暂存棉纸和饼盒设计，重新匹配同批次可用规格。无匹配时展示可选项并要求重选。只带入兼容的包装，提示哪些选择已失效。切回饼茶可恢复仍在售的原设计。取消礼盒后，预览、计价、提交和邮件同时去掉礼盒。切换过程中旧报价立即失效。
-
-## 2　最重要的业务建模
-
-**把年份、海拔、树龄、位置作为查找可售茶的条件。** 例如客户想要「易武、2020 年、海拔 1500–1700 米、树龄 80–120 年」，系统只返回厂家确实上架且满足条件的批次。茶价取该批次的具体规格和数量档。这样既能让各因素影响价格，也避免虚构组合、重复叠加溢价。若厂家只提供区间或未核实，就原样显示区间或「未提供」。年份区分原料采摘年和压制年，位置指茶叶产地。
-
-- **批次与可售规格分开。** 同一批原料可有生茶饼 357 g、散茶袋 100 g 等不同报价和供量。可售规格用 SKU 标识。多个候选都符合条件时，展示批次差异让客户选择，禁止暗中换货。
-- **包装按结构匹配。** 茶饼直径、厚度决定纸张和内托。散茶袋看装量、封口和成品外尺寸。用厂家审核过的「规格 → 单品包装 → 礼盒及内托」组合白名单。未登记的组合默认不可售。
-- **设计与商品分开。** 单品和盒面各有一份设计，包含模板版本、字体版本、色号和文字。可改文字有安全区，产地、克重等商品字段由系统填充。模板价格可随材质、工艺改变，改几个字默认不改变价格。
-- **一份已选配置驱动所有结果。** 客户端草稿还包含镜头、当前步骤和非活动设计。提交前只提取当前有效的 SKU、包装、设计和数量。预览、报价、采购单共用这份配置，采购单另外冻结当时的商品描述与费用。
-
-## 3　系统如何分工
-
-建议用 **TypeScript 模块化单体 + 独立后台任务进程**。同一代码库分为客户选配器、厂家后台、业务模块与任务处理器。首版一个 PostgreSQL 实例就能承载商品、报价、采购单和待发邮件。3D 渲染在浏览器完成，服务器负责验证可生产性和金额。
-
-```mermaid
-flowchart LR
-    subgraph client["客户浏览器"]
-        UI["分步选配与本地草稿"] --> V["3D 预览 / 平面校稿"]
-    end
-    subgraph service["Next.js 应用"]
-        A["厂家后台"] --> C["批次、规格、包装与模板发布"]
-        B["选配 API"] --> C
-        B --> Q["组合校验与计价"]
-        B --> P["采购单"]
-        P --> Q
-        A --> P
-    end
-    UI <-->|HTTPS| B
-    C --> DB[("PostgreSQL")]
-    Q --> DB
-    P -->|"同一事务写入单据与通知任务"| DB
-    C --> AS["版本化模型、字体与材质 / CDN"]
-    AS --> V
-    DB --> W["后台任务进程"]
-    W --> F["私有校样与附件"]
-    W --> M["邮件服务"]
-    M --> T["厂家收件箱"]
-    M -->|"投递事件"| B
+```text
+app/          Customer storefront, admin pages, and API routes
+lib/          Shared catalog, pricing, artwork, and domain helpers
+server/       SQLite access, authentication, mail, proofs, and workflows
+data/         Local runtime data (ignored by Git)
+docs/         Product notes, contracts, and screenshots
+tests/        Node test suite
 ```
 
-| 模块 | 首版选型与职责 | 边界 |
-| --- | --- | --- |
-| 客户端 | Next.js、React、Zustand。把步骤、活动配置、分支草稿、镜头和报价状态分开 | 不持有成本表、收件地址或发信密钥。草稿只在本机保存非联系信息 |
-| 设计与预览 | Three.js + React Three Fiber，Canvas 2D 生成局部纹理，模型按需加载 | 镜头移动不发报价请求。无 3D 能力也能通过平面校稿完成选配 |
-| 目录和规则 | TypeScript 领域函数，PostgreSQL 保存版本和关联关系 | 客户端可复用公开校验规则，所有提交都由服务器重新校验 |
-| 报价与采购 | Next.js Route Handlers，数据库事务、唯一约束、不可变快照 | 对外只接收选项 ID、允许编辑的文字和数量。金额以服务端为准 |
-| 文件 | 对象存储。公开资源按版本走 CDN，私有校样按单号和版本独立存放 | 邮件可以附缩略图，原始文案和完整校样由厂家登录后台查看 |
-| 通知 | 同库任务表 + Node.js worker + 事务邮件服务 | 请求完成不依赖邮件服务在线。投递失败可追查和补发 |
-| 厂家后台 | 同站点受限路由。商品人员管理发布，跟单人员查单、看校样、处理异常、确认联系 | 所有调价、换模板、变更收件人和人工重发留操作记录 |
+## License
 
-**部署起点**　Web 应用和常驻 worker 分开启动，共用领域代码。数据库和对象存储使用托管服务。无需单独的渲染服务器、消息中间件或微服务集群。等校样生成明显影响发信速度时，再拆分任务队列和渲染进程。
-
-## 4　包装设计如何映射到 3D
-
-1. **先取得实物尺寸和刀版。** 每种结构做一份 GLB 模型和一份以毫米为单位的平面模板。标记可印区域、出血、折线、封口、不可编辑信息和纹理坐标（UV）。模型及模板成对发布，先用带编号的网格图校验方向与比例。
-2. **按工艺拆面。** 饼茶用有厚度的饼体、棉纸褶皱和背面收口，正面圆形安全区放主标题。散茶袋区分正反面、侧褶和热封区。盒盖、盒身和内托独立建模，首版只开放盒盖定制。换颜色或文字时只更新对应材质。
-3. **共用排版规则。** 模板定义可选字体、字号范围、行距、横竖排、最大行数和文字边界。加载同一版本字体后检查实际字形与边界。缺字、越界或字体未加载时提示修改，不能静默替换或截字。首版仅用厂家提供并确认可用于网页与印刷的字体。
-4. **即时预览与校样分层。** 浏览器在输入时更新低分辨率纹理，停止输入后刷新清晰纹理。最终核对页和邮件共用服务端按模板生成的平面校样，绑定配置和资源版本。3D 效果用于看造型，文字以校样为准。纸色、烫金、折边及印刷文件仍需厂家打样确认。
-5. **控制首屏开销。** 先出当前规格静态图和表单，再加载当前模型。限制移动端像素比，空闲时停止重绘，切换后释放旧纹理。模型失败或显存不足时切到带同样文字的平面图，保留已选项和价格。
-
-## 5　计价与采购邮件
-
-以每套 1 饼、1 张定制棉纸、1 个定制礼盒为例。示例规则为每个启用的定制面收一次制版费，茶价已含压制，税费和运费另议。
-
-| 项目 | 示例单价 | 用量 | 小计 |
-| --- | ---: | ---: | ---: |
-| 易武生茶饼 357 g | ¥120 | 20 饼 | ¥2,400 |
-| 棉纸含印刷 | ¥3 | 20 张 | ¥60 |
-| 单饼礼盒含内托 | ¥18 | 20 盒 | ¥360 |
-| 棉纸、盒盖制版 | ¥80 | 2 面 | ¥160 |
-| **采购预估** | | **20 套** | **¥2,980** |
-
-取消礼盒后同时扣除 ¥360 盒费和 ¥80 盒盖制版费，剩 **¥2,540**。数量改变时，先查各项目的数量档，再乘实际用量，最后加一次性费用。所有金额以人民币分存储。缺少价档时标为待询价，不能用零元替代。
-
-```mermaid
-sequenceDiagram
-    participant U as 客户
-    participant S as 选配服务
-    participant D as 数据库
-    participant W as 后台任务
-    participant M as 邮件服务
-    U->>S: 选择规格、设计与套数
-    S->>D: 查可售组合、数量档及版本
-    S-->>U: 分项预估、有效期、报价编号
-    U->>S: 核对平面校样后提交报价编号与联系方式
-    S->>D: 检查幂等键、报价有效性、当前供量与价格
-    alt 配置或报价需要更新
-        S-->>U: 返回变化项，请客户重新确认
-    else 可提交
-        S->>D: 事务保存采购单快照和通知任务
-        S-->>U: 单号，等待发信
-        W->>D: 领取任务并读取快照
-        W->>M: 发送采购明细与校样
-        M-->>W: 返回受理结果和消息编号
-        W->>D: 记录状态与下次处理时间
-        M-->>S: 回传投递结果
-        S->>D: 更新通知状态
-    end
-```
-
-客户点击提交前显示将发给哪家工厂、哪些信息会随单发送。单据落库后即可查单。邮件失败时页面提示「采购单已保存，厂家通知待处理」，后台告警并支持重发。厂家业务确认、邮件服务受理和实际投递分别记录。
-
-**开发细节**　[数据字典、接口示例、并发与邮件处理、验收用例](docs/contracts.md)
-
-## 6　落地顺序
-
-| 里程碑 | 交付结果 | 通过条件 |
-| --- | --- | --- |
-| A　验证包装可行性 | 取一饼、一袋、对应礼盒的实物尺寸和展开图，各做一个模型和模板 | 中文修改同步到平面和 3D，正反方向、折线位置经厂家核对，手机可操作 |
-| B　走通采购 | 录入少量真实批次、兼容关系和价表，完成分步配置、校样、服务端报价和采购单 | 用厂家手算单验证有盒、无盒、起订量和跨档，再用测试收件箱核对两种包装的完整订单 |
-| C　开放试用 | 厂家可发布、下架、查单和补发。上线限流、日志脱敏、备份、告警与恢复演练 | 断网重试不重复建单，邮件异常可恢复，调价和换模板后历史单可复现 |
-
-后续可扩展三饼及以上礼盒、多袋装、多款合单、客户签样和线上支付。多件礼盒需要显式的装箱清单、内托槽位和计价单位，避免直接把套数当成茶饼数。
-
-### 第一轮和厂家核对的资料
-
-- **货源表**　批次编号、产区层级、采摘年与压制年、生熟、海拔与树龄的标注依据、可售形态、净重、可供量、是否共享原料库存。
-- **包装资料**　饼径与厚度、袋型与封口、礼盒和内托尺寸、刀版源文件、实拍参照、可印区域、可用字体、工艺与固定标识。
-- **计价表**　按公斤还是按成品计价，压制与损耗是否已含，起订量、递增单位、阶梯价、制版费、税运口径、有效期。至少提供两张已核算样单。
-- **跟单流程**　收件人和异常联系人、必要联系方式、期望交期、校样确认责任、客户资料保留期限，以及采购单是否需要锁价或预占库存。
+This project is licensed under the [MIT License](LICENSE).
