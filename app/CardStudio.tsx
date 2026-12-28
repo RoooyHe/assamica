@@ -139,7 +139,7 @@ export default function CardStudio({ card, change, embedded = false, stageOnly =
     renderer.shadowMap.enabled = true
     const scene = new T.Scene()
     const camera = new T.PerspectiveCamera(28, 1, 0.1, 100)
-    camera.position.set(0, 0.25, 8.4)
+    camera.position.set(0, 0.25, stageOnly ? 10.5 : 8.4)
     camera.lookAt(0, 0, 0)
     scene.add(new T.HemisphereLight(0xfff9ee, 0x6b5947, 2.1))
     const key = new T.DirectionalLight(0xfff4da, 2.4)
