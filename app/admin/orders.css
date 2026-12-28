@@ -324,6 +324,49 @@
   max-height: 200px;
   overflow: auto;
 }
+
+/* Order operations workspace surfaces */
+.factory .orders { margin-top: 28px; }
+.factory .orders > .toolbar {
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 7px 20px rgb(32 59 43 / 4%);
+}
+.factory .orders > .toolbar .search { flex: 1 1 280px; }
+.factory .orders > .toolbar .search input { width: 100%; min-width: 0; }
+.factory .orders > .toolbar .filter { flex: 0 1 180px; }
+.factory .orders > .toolbar .filter select { width: 100%; min-width: 0; }
+.factory .orders .shippingFilters {
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #fbfcfb;
+}
+.factory .orders .shippingFilters b { min-width: 70px; color: #829087; font-size: 11px; letter-spacing: .08em; }
+.factory .orders .shippingFilters button { border: 1px solid transparent; background: #edf3ee; color: #5c7064; }
+.factory .orders .shippingFilters button:hover { border-color: #bcd5c3; background: #e4f0e7; color: var(--green); }
+.factory .orders .shippingFilters button[aria-pressed='true'] { border-color: var(--green); background: var(--green); }
+.factory .orders .queue { border-radius: 14px; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .orders .queueTitle { background: #f4f7f4; font-size: 11px; letter-spacing: .04em; }
+.factory .orders .orderRow:not(.queueTitle) { transition: background .18s, transform .18s; }
+.factory .orders .orderRow:not(.queueTitle):hover { background: #f6fbf7; transform: translateX(2px); }
+.factory .orders .pages { align-items: center; margin-top: 16px; }
+.factory .orders .pages button { min-height: 34px; padding: 0 11px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; color: var(--green); }
+.factory .orders .pages button:disabled { color: #a3ada5; cursor: default; }
+.factory .orders dialog { border-radius: 18px; }
+.factory .orders .activity { padding-left: 28px; }
+@media (max-width: 760px) {
+  .factory .orders { margin-top: 20px; }
+  .factory .orders > .toolbar { padding: 10px; }
+  .factory .orders > .toolbar .filter { flex: 1 1 40%; }
+  .factory .orders .shippingFilters { padding: 8px; }
+  .factory .orders .shippingFilters b { grid-column: 1 / -1; }
+}
 .factory .approval input {
   width: 100%;
 }

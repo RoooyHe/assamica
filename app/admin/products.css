@@ -365,3 +365,39 @@
     flex-wrap: wrap;
   }
 }
+
+/* Catalog workspace surfaces */
+.factory .products { margin-top: 28px; }
+.factory .products .toolbar {
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 7px 20px rgb(32 59 43 / 4%);
+}
+.factory .products .toolbar .search { flex: 1 1 280px; }
+.factory .products .toolbar .search input { width: 100%; min-width: 0; }
+.factory .products .toolbar .filter { flex: 0 1 150px; }
+.factory .products .toolbar .filter select { width: 100%; min-width: 0; }
+.factory .products .lotBar { padding: 0 4px 15px; border-bottom: 1px solid var(--edge); }
+.factory .products .lotStats { gap: 8px; }
+.factory .products .lotStats span { padding: 5px 10px; border-radius: 999px; background: #eef5ef; color: #607168; }
+.factory .products .lotStats span b { color: var(--green); }
+.factory .products .groupPick { border: 1px solid var(--edge); background: #f4f7f4; }
+.factory .products .bulkBar { margin: 14px 0; border-color: #cfe3d5; border-radius: 12px; box-shadow: 0 5px 14px rgb(32 59 43 / 4%); }
+.factory .products .scrollTable { box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .products .scrollTable table { font-size: 13px; }
+.factory .products .scrollTable tbody tr:not(.groupRow) td { padding-block: 16px; }
+.factory .products .scrollTable tbody tr:not(.groupRow):hover { background: #f7fbf8; }
+.factory .products .lotCell strong { color: #244b3b; font-weight: 650; }
+.factory .products .lotCell small { color: #839087; }
+.factory .products .groupRow th { background: #f7faf7; }
+.factory .products dialog.lotDialog { padding: 32px; }
+.factory .products dialog.lotDialog h3 { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--edge); }
+@media (max-width: 760px) {
+  .factory .products { margin-top: 20px; }
+  .factory .products .toolbar { padding: 10px; }
+  .factory .products .toolbar .filter { flex: 1 1 40%; }
+  .factory .products .lotStats span { padding: 4px 8px; }
+}

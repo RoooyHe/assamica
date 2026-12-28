@@ -832,3 +832,61 @@
   .factory .headRow .btns .primary { margin-left: auto; }
   .factory .fields { grid-template-columns: 1fr; }
 }
+
+/* Customer operations workspace surfaces */
+.factory .crmPanel { margin-top: 28px; }
+.factory .crmToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 7px 20px rgb(32 59 43 / 4%);
+}
+.factory .crmViewTabs { gap: 4px; padding: 3px; border-radius: 10px; background: #f2f6f2; overflow-x: auto; flex-wrap: nowrap; }
+.factory .crmViewTabs button { flex: 0 0 auto; min-height: 36px; padding: 0 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #68776d; white-space: nowrap; }
+.factory .crmViewTabs button:hover { background: #e7f1e9; color: var(--green); }
+.factory .crmViewTabs button.active { border-color: #c9dfcf; background: #fff; color: var(--green); box-shadow: 0 2px 7px rgb(32 59 43 / 8%); }
+.factory .crmToolbar > button { min-height: 38px; padding: 0 13px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; color: var(--green); }
+.factory .crmActions { display: flex; align-items: center; gap: 7px; padding: 12px; border: 1px dashed #cbdccf; border-radius: 12px; background: #f7faf7; }
+.factory .crmActions button { min-height: 34px; padding: 0 11px; border: 1px solid #d3e1d5; border-radius: 8px; background: #fff; color: #416352; font-size: 12px; }
+.factory .crmActions button:hover { border-color: #9cc5a7; color: var(--green); background: #f0f7f1; }
+.factory .crmActions small { margin-left: auto; max-width: 320px; color: #7c8c81; line-height: 1.5; }
+.factory .crmTask { border-color: var(--edge); border-radius: 14px; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); transition: border-color .18s, transform .18s, box-shadow .18s; }
+.factory .crmTask:hover { border-color: #bcd7c3; transform: translateY(-1px); box-shadow: 0 10px 22px rgb(32 59 43 / 7%); }
+.factory .crmTask > div:first-child strong { color: #244b3b; font-size: 15px; }
+.factory .crmTaskFoot button,
+.factory .crmTable td button,
+.factory .crmDraftPreview .btns button { min-height: 32px; padding: 0 10px; border: 1px solid #d3e1d5; border-radius: 7px; background: #fff; color: var(--green); font-size: 12px; }
+.factory .crmTaskFoot button:hover,
+.factory .crmTable td button:hover,
+.factory .crmDraftPreview .btns button:hover { background: #edf6ef; border-color: #a9cbb0; }
+.factory .crmTable { border: 1px solid var(--edge); border-radius: 14px; background: #fff; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); overflow: auto; }
+.factory .crmTable table { min-width: 700px; }
+.factory .crmTable table th { background: #f4f7f4; font-size: 11px; letter-spacing: .05em; }
+.factory .crmTable table td { padding-block: 15px; }
+.factory .crmTable table tr:hover { background: #f7fbf8; }
+.factory .crmTable table td:first-child strong, .factory .crmTable table td:first-child b { color: #244b3b; }
+.factory .crmDraftPreview { border-color: #cfe0d4; border-radius: 14px; background: #fbfdfb; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .crmFunnel { border-color: var(--edge); background: #fbfcfb; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .crmMetrics > div { border-color: var(--edge); border-radius: 14px; box-shadow: 0 5px 15px rgb(32 59 43 / 4%); }
+.factory .crmMetrics strong { letter-spacing: -.03em; }
+.factory .crmMembers { margin-top: 4px; }
+.factory .crmMemberIntro { border-color: var(--edge); border-radius: 14px; background: #fbfcfb; box-shadow: 0 7px 20px rgb(32 59 43 / 4%); }
+.factory .crmDetail { border: 1px solid var(--edge); background: #fff; }
+@media (max-width: 900px) {
+  .factory .crmToolbar { grid-template-columns: 1fr; }
+  .factory .crmToolbar > button { justify-self: end; }
+  .factory .crmActions { flex-wrap: wrap; }
+  .factory .crmActions small { flex-basis: 100%; margin-left: 0; }
+}
+@media (max-width: 620px) {
+  .factory .crmPanel { margin-top: 20px; }
+  .factory .crmToolbar { padding: 8px; }
+  .factory .crmActions { padding: 10px; }
+  .factory .crmActions button { flex: 1 1 42%; }
+}
