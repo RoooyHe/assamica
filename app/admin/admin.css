@@ -662,3 +662,47 @@
 .crmMetrics strong { font-size: 25px; color: var(--green); }
 .crmMetrics small { color: #7b837b; }
 @media (max-width: 750px) { .crmMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .crmTask > div:first-child { display: block; } .crmFunnelGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.crmMembers { display: grid; gap: 16px; }
+.crmMemberIntro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; padding: 18px; border: 1px solid #d9e2d9; border-radius: 14px; background: #fbfcf8; }
+.crmMemberIntro h3 { margin: 0 0 5px; color: #193f32; }
+.crmMemberIntro p { margin: 0; color: #5e7065; line-height: 1.7; }
+.crmMemberRules { display: grid; gap: 8px; align-content: center; }
+.crmMemberRules span { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 9px; background: #eef4eb; color: #52685b; font-size: 13px; }
+.crmMemberRules b { color: #193f32; }
+.memberBadge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.memberBadge svg { width: 14px; height: 14px; }
+.memberBadge.diamond { color: #285f6e; background: #e4f2f4; }
+.memberBadge.gold { color: #8a5b1e; background: #fff1d0; }
+.memberBadge.silver { color: #53616b; background: #edf0f2; }
+.memberBadge.lead { color: #5a6d5d; background: #eef4eb; }
+.promotionPanel { display: grid; gap: 18px; margin-top: 22px; }
+.promotionHero { display: grid; grid-template-columns: 1.4fr .8fr; gap: 18px; padding: 22px; border-radius: 16px; background: linear-gradient(135deg, #173f33, #376d53); color: #fff; }
+.promotionHero h2 { max-width: 720px; margin: 8px 0; font-size: clamp(22px, 3vw, 32px); line-height: 1.25; }
+.promotionHero p { max-width: 760px; margin: 0; color: #e3f0e7; line-height: 1.75; }
+.promotionEyebrow { display: inline-flex; align-items: center; gap: 7px; color: #f6dca6; font-size: 13px; }
+.promotionEyebrow svg { width: 16px; height: 16px; }
+.promotionGuard { align-self: end; display: flex; gap: 9px; padding: 13px; border: 1px solid #c9e4d2; border-radius: 10px; background: #ffffff16; color: #e8f5ec; font-size: 13px; line-height: 1.6; }
+.promotionGuard svg { flex: 0 0 auto; width: 18px; height: 18px; color: #f6dca6; }
+.promotionGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.promotionCard { padding: 18px; border: 1px solid #e1e5df; border-radius: 14px; background: #fff; }
+.promotionIcon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #e8f2e9; color: var(--green); }
+.promotionIcon svg { width: 18px; height: 18px; }
+.promotionCard h3 { margin: 12px 0; color: #193f32; }
+.promotionCard p { margin: 9px 0; color: #607267; line-height: 1.6; }
+.promotionCard p b, .promotionCard small b { display: block; margin-bottom: 2px; color: #193f32; }
+.promotionCard small { color: #718076; line-height: 1.6; }
+.benchmarkPanel, .promotionChecklist { padding: 18px; border: 1px solid #d9e2d9; border-radius: 14px; background: #fbfcf8; }
+.promotionSectionTitle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.promotionSectionTitle > div { display: flex; align-items: center; gap: 8px; }
+.promotionSectionTitle svg { width: 18px; color: var(--green); }
+.promotionSectionTitle h3, .promotionChecklist h3 { margin: 0; color: #193f32; }
+.promotionSectionTitle small { color: #6d7a70; }
+.benchmarkGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.benchmarkGrid article { padding: 13px; border-radius: 10px; background: #eef4eb; }
+.benchmarkGrid strong { color: #193f32; }
+.benchmarkGrid p { margin: 9px 0; color: #5c6d62; line-height: 1.6; }
+.benchmarkGrid p b { display: block; color: #193f32; }
+.benchmarkGrid small { color: #7b867c; }
+.promotionChecklist ol { margin: 12px 0 0; padding-left: 22px; color: #5d6e63; line-height: 1.8; }
+@media (max-width: 850px) { .promotionHero, .crmMemberIntro { grid-template-columns: 1fr; } .promotionGrid, .benchmarkGrid { grid-template-columns: 1fr; } .promotionSectionTitle { align-items: flex-start; flex-direction: column; } }
