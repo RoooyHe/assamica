@@ -30,6 +30,7 @@ import { verdict } from '../lib/supply'
 import { track } from '../lib/analytics'
 import { sitePath } from '../lib/sitePath'
 import { Button } from './ui/button'
+import HeroCarousel from './HeroCarousel'
 import SpotlightCard from './SpotlightCard'
 import styles from './Storefront.module.css'
 
@@ -43,32 +44,6 @@ const homeSections = [
   ['culture', '茶文化与企业', '文化'],
   ['scenes', '采购场景', '采购'],
   ['process', '定制流程', '定制'],
-] as const
-const heroSlides = [
-  {
-    id: 'tea',
-    eyebrow: '云南普洱 · 鲜普活茶',
-    title: '鲜普活茶',
-    titleTag: '云南',
-    subtitle: '把云南的一杯茶，带上旅途',
-    description: '认识西双版纳的茶山，尝一杯鲜普活茶，为下一场相聚挑一份云南茶礼。',
-    cta: '了解鲜普活茶',
-    target: 'product',
-    image: root + '/tea-hero.webp',
-    imageAlt: '鲜普活茶棉纸茶饼、松石绿礼盒和茶汤的包装效果示意',
-  },
-  {
-    id: 'seasonal',
-    eyebrow: '药食同源 · 节气茶事',
-    title: '药食同源',
-    titleTag: '节气',
-    subtitle: '把一盏茶，放回四时生活',
-    description: '从传统饮食文化、节气茶席和待客礼俗出发，聊茶与生活的温和连接。',
-    cta: '了解药食同源',
-    target: 'seasonal',
-    image: root + '/tea-ritual.webp',
-    imageAlt: '窗边的茶席上，陶制盖碗正向茶盏中注入茶汤',
-  },
 ] as const
 const steps = [
   [Layers, '选茶与规格', '按场景、数量和预算选定茶品，确认每份装量。'],
@@ -112,9 +87,6 @@ export default function Storefront(props: Props) {
   const [scene, setScene] = useState<Occasion | null>(null)
   const [section, setSection] = useState('home')
   const nav = useRef<HTMLDivElement>(null)
-  const [heroSlide, setHeroSlide] = useState(0)
-  const [heroPaused, setHeroPaused] = useState(false)
-  const heroLink = useRef<HTMLAnchorElement>(null)
   const [teaMoment, setTeaMoment] = useState<(typeof teaMoments)[number]>(teaMoments[0])
   const recent = useRef<Launch | null>(null)
   const [catalog, setCatalog] = useState(props.catalog)
@@ -193,14 +165,6 @@ export default function Storefront(props: Props) {
       window.removeEventListener('resize', track)
     }
   }, [launch])
-  useEffect(() => {
-    if (launch || heroPaused) return
-    const timer = window.setInterval(() => {
-      if (heroLink.current?.matches(':hover, :focus')) return
-      setHeroSlide((current) => (current + 1) % heroSlides.length)
-    }, 7000)
-    return () => window.clearInterval(timer)
-  }, [launch, heroPaused])
   function enter(selection?: Selection) {
     track('design_start', { source: selection ? 'scenario' : 'direct' })
     recent.current = { hash: '#studio', selection }
@@ -215,7 +179,6 @@ export default function Storefront(props: Props) {
     track('advisor_start', { source: 'storefront' })
     location.hash = 'advisor'
   }
-  const activeHero = heroSlides[heroSlide]
   if (launch)
     return (
       <Studio
@@ -245,75 +208,30 @@ export default function Storefront(props: Props) {
         </div>
       </div>
       <div role="main">
-        <section
-          className={styles.hero}
-          aria-labelledby="headline"
-          onPointerMove={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect()
-            event.currentTarget.style.setProperty('--spot-x', `${((event.clientX - rect.left) / rect.width) * 100}%`)
-            event.currentTarget.style.setProperty('--spot-y', `${((event.clientY - rect.top) / rect.height) * 100}%`)
-          }}
-        >
-          <div className={styles.heroMedia} aria-hidden="true">
-            {heroSlides.map((slide, index) => (
-              <Image
-                key={slide.id}
-                alt={index === heroSlide ? slide.imageAlt : ''}
-                src={slide.image}
-                fill
-                unoptimized
-                preload={index === 0}
-                className={index === heroSlide ? styles.heroImageActive : styles.heroImage}
-              />
-            ))}
-          </div>
-          <div className={styles.row}>
-            <div className={styles.heroCopy}>
-              <div className={styles.eyebrow}>{activeHero.eyebrow}</div>
-              <h1 id="headline">
-                {activeHero.title}<span aria-hidden>{activeHero.titleTag}</span>
-              </h1>
-              <h2 className={styles.heroSubtitle}>{activeHero.subtitle}</h2>
-              <p>{activeHero.description}</p>
-              <div className={styles.actions}>
-                <a
-                  ref={heroLink}
-                  className={styles.textLink}
-                  href={'#' + activeHero.target}
-                  onClick={() => track('product_explore', { source: 'hero', topic: activeHero.id })}
-                >
-                  {activeHero.cta} <ArrowRight />
-                </a>
-                <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
-                  <Sparkles />
-                  智能导购
-                </button>
-                <button className={styles.outline} onClick={() => enter()}>
-                  <Box />
-                  定制企业茶礼
-                </button>
-              </div>
+        <HeroCarousel>
+          <div className={styles.heroCopy}>
+            <div className={styles.eyebrow}>云南普洱 <i /> 企业茶礼定制</div>
+            <h1>鲜普活茶<span aria-hidden>云南</span></h1>
+            <p>把云南的一杯茶，带上旅途</p>
+            <a
+              className={styles.textLink}
+              href="#product"
+              onClick={() => track('product_explore', { source: 'hero', topic: 'tea' })}
+            >
+              了解鲜普活茶 <ArrowRight />
+            </a>
+            <div className={styles.actions}>
+              <button className={styles.primary} onClick={() => chooseScene(occasions[0])}>
+                <Sparkles />
+                智能导购
+              </button>
+              <button className={styles.outline} onClick={() => enter()}>
+                <Box />
+                定制企业茶礼
+              </button>
             </div>
           </div>
-          <div className={styles.heroControls} role="tablist" aria-label="首页主视觉">
-            {heroSlides.map((slide, index) => (
-              <button
-                key={slide.id}
-                type="button"
-                role="tab"
-                aria-selected={index === heroSlide}
-                aria-label={'切换到' + slide.title}
-                onClick={() => {
-                  setHeroPaused(true)
-                  setHeroSlide(index)
-                }}
-              >
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                {slide.title}
-              </button>
-            ))}
-          </div>
-        </section>
+        </HeroCarousel>
         <section className={styles.ritual} id="ritual" aria-labelledby="ritual-title">
           <div className={styles.row}>
             <div className={styles.ritualIntro}>
