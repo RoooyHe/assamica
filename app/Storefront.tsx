@@ -374,15 +374,28 @@ export default function Storefront(props: Props) {
           <div className={styles.row}>
             <div className={styles.cultureIntro}>
               <div className={styles.eyebrow}>企业介绍 · 茶文化 · 云南文旅</div>
-              <h2 id="culture-title">让一盏茶成为云南的文化名片</h2>
-              <p>云南智善农业科技有限公司从茶园、采摘、加工和压制的一片叶子出发，把茶山、茶艺、产品与企业礼赠连接起来。企业资料页面会按审核后的 PDF 页码和来源展示，避免把示例规格或未核实产地写成承诺。</p>
+              <h2 id="culture-title">以一盏普洱，邀世界品读云南</h2>
+              <p>云南的山川云雾，孕育了一片茶叶；千年的茶马古道，承载了一方文明。</p>
+              <p>云南智善农业科技有限公司扎根云南，以普洱茶为载体，将传统茶文化与现代饮茶方式相融，让茶成为读懂云南的一扇窗、一份可以带走的风景、一张走向世界的文化名片。</p>
             </div>
             <div className={styles.cultureGrid}>
-              <article><span>01</span><h3>认识智善</h3><p>企业全称、成立与团队研发经历，以企业 PDF 第 1、4、9 页审核后的内容为准。</p></article>
-              <article><span>02</span><h3>茶园与工艺</h3><p>用茶园、采摘、加工、压制的流程展示一片鲜叶如何成为茶礼，产地、工艺和批次必须逐项核实。</p></article>
-              <article><span>03</span><h3>认识产品与云南茶旅</h3><p>把鲜普活茶、茶马古道、村寨、节气茶席和企业贺卡连接起来，展示真实原料产地和文化背景。</p></article>
+              <article>
+                <span>01</span>
+                <h3>山水云南 · 一叶知春</h3>
+                <p>从云雾缭绕的茶山，到人与自然共生的古茶林，云南独特的山川气候与民族风情，赋予普洱茶不可复制的地域韵味。品一盏茶，便是一次与云南山水的相遇。</p>
+              </article>
+              <article>
+                <span>02</span>
+                <h3>千年茶韵 · 薪火相传</h3>
+                <p>沿着茶马古道的足迹，从采摘、制茶到围炉共饮，一片茶叶见证了古老的商贸往来与多民族文化交融。我们以现代工艺延续传统茶韵，让千年茶文化融入当代生活。</p>
+              </article>
+              <article>
+                <span>03</span>
+                <h3>以茶为礼 · 香飘世界</h3>
+                <p>让远道而来的旅人带走云南的味道，让未曾到访的人因一杯茶而向往云南。以鲜普活茶为媒，将云南的自然、人文与待客之道融入每一份茶礼，走向世界各地。</p>
+              </article>
             </div>
-            <div className={styles.cultureNote}>内容定位为茶文化、地方文化和生活方式传播，不构成医疗建议、诊断或治疗承诺。企业 PDF 资料页、Logo、商标授权、产品标签和文旅来源在厂家审核完成后再公开。</div>
+            <div className={styles.cultureNote}>一叶载山河，一盏敬世界。让世界因茶认识云南，因云南爱上中国茶。</div>
           </div>
         </section>
         <section className={styles.scenes} id="scenes">

@@ -824,6 +824,7 @@
 .culture .eyebrow { color: #e4c88e; }
 .culture h2 { max-width: 650px; margin: 15px 0; color: #fffaf0; }
 .cultureIntro p { max-width: 760px; color: #d9e5dd; line-height: 1.85; }
+.cultureIntro p + p { margin-top: 0.75em; }
 .cultureGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .cultureGrid article { padding: 20px; border: 1px solid #b9d5bd42; border-radius: 13px; background: #ffffff0e; }
 .cultureGrid span { color: #e4c88e; font: 18px Georgia, serif; }
