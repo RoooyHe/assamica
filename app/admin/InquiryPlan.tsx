@@ -7,7 +7,7 @@ export default function InquiryPlan({ order, value, change, busy }: {
   change: (plan: Plan) => void
   busy: boolean
 }) {
-  const issue = planIssue(order, value)
+  const issue = planIssue(order, value, order.locked ? order.plan : undefined)
   const items = tasks(order)
   function edit(patch: Partial<Plan>) {
     change({ ...value, ...patch })

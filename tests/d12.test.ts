@@ -98,18 +98,26 @@ test('D12 新询价 · 仅报盒数和到货日，不能沿用上单数量、茶
   assert.equal(say(missing, '6').needs.grams, 6)
   assert.equal(say(next, '8').needs.perBox, 8)
 })
-test('D12 看样晚于到货 · 日期顺序无关，保留两个值，纠正或取消打样后解除冲突', () => {
-  for (const turns of [['约定9月12日看样'], ['9月12日看样，9月10日到昆明'], ['期望9月10日到货，约定看样日9月12日']]) {
+test('D12 看样不早于到货 · 同日或更晚都冲突，日期顺序无关，保留两个值，纠正或取消打样后解除冲突', () => {
+  for (const turns of [
+    ['约定9月12日看样'],
+    ['9月12日看样，9月10日到昆明'],
+    ['期望9月10日到货，约定看样日9月12日'],
+    ['约定9月10日看样'],
+    ['9月10日看样，9月10日到昆明'],
+    ['期望9月10日到货，约定看样日9月10日'],
+  ]) {
     const s = conversation(opener, answer, ...turns)
     assert.equal(s.contact.date, '2026-09-10')
-    assert.equal(s.contact.inquiry?.reviewDate, '2026-09-12')
-    assert.match(question(s), /看样日晚于期望到货日/)
+    assert.ok(['2026-09-10', '2026-09-12'].includes(s.contact.inquiry?.reviewDate ?? ''))
+    assert.match(question(s), /看样日必须早于期望到货日/)
+    assert.match(timingIssue(s.contact), /看样日必须早于期望到货日/)
     assert.equal(purchaseSchema.safeParse(request(s)).success, false)
     assert.equal(deliverySchema.safeParse({ config: compact(active(s.draft)), date: s.contact.date,
       sample: true, reviewDate: s.needs.reviewDate, edition: book.edition }).success, false)
     assert.equal(timingIssue(say(s, '看样日改为9月5日').contact), '')
     const later = say(s, '9月15日到货')
-    assert.equal(later.needs.reviewDate, '2026-09-12')
+    assert.equal(later.needs.reviewDate, s.contact.inquiry?.reviewDate)
     assert.equal(purchaseSchema.safeParse(request(later)).success, true)
     const cancelled = say(s, '不用打样')
     assert.equal(cancelled.needs.sampleKind, undefined)

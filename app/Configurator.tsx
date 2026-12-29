@@ -469,8 +469,9 @@ export default function Configurator({
   const correct = Number.isInteger(+amount) && +amount >= 10 && +amount <= 500
   const pending = specQuestion(config, contact.inquiry)
   const issue = inquiryIssue(config, contact)
+  const timing = timingIssue(contact)
   const research = contact.inquiry?.mode === '开发新茶款'
-  const hold = !!pending || research || !!timingIssue(contact)
+  const hold = !!pending || research || !!timing
   const delivery = useDelivery(config, contact, edition, correct && !latest && !hold)
   const summary = (
     <div className="orderContents">
@@ -633,10 +634,21 @@ export default function Configurator({
       </button>
     </div>
   )
+  // Browser autofill can change the visible value without firing React's
+  // onChange, so read those inputs from the DOM before trusting contact state.
+  function readContactFields(): Partial<Pick<Contact, 'date' | 'name' | 'address' | 'note'>> {
+    const fields: Partial<Pick<Contact, 'date' | 'name' | 'address' | 'note'>> = {}
+    panel.current?.querySelectorAll<HTMLInputElement>('input[data-contact]').forEach((el) => {
+      const key = el.dataset.contact as 'date' | 'name' | 'address' | 'note' | undefined
+      if (key) fields[key] = el.value
+    })
+    return fields
+  }
   function updateNeeds(patch: Needs) {
+    const current = { ...contact, ...readContactFields() }
     const previous = guideNeeds ?? {}
-    const confirmed = contact.inquiry ?? { quantity, form, ...config.sachet }
-    const next = { ...previous, ...confirmed, sample: contact.sample, ...patch }
+    const confirmed = current.inquiry ?? { quantity, form, ...config.sachet }
+    const next = { ...previous, ...confirmed, sample: current.sample, ...patch }
     if (!next.sample) {
       delete next.sampleKind
       delete next.reviewDate
@@ -644,7 +656,7 @@ export default function Configurator({
     if (next.brand === '无需贴牌') delete next.labelStatus
     if (next.mode !== '开发新茶款') delete next.flavor
     setGuideNeeds(next)
-    setContact(syncInquiry(contact, previous, next))
+    setContact(syncInquiry(current, previous, next))
     tell('')
   }
   function manualSelection(patch: Needs) {
@@ -851,17 +863,46 @@ export default function Configurator({
     }
   }
   function check() {
-    if (issue) {
-      panel.current?.querySelector('[role=alert], .bookNotice')?.scrollIntoView({ block: 'center' })
+    const fields = readContactFields()
+    const synced = { ...contact, ...fields }
+    const changed = (['date', 'name', 'address', 'note'] as const).some((key) => synced[key] !== contact[key])
+    const current = changed ? synced : contact
+    if (changed) setContact(current)
+    const currentIssue = inquiryIssue(config, current)
+    if (currentIssue) {
+      const scroll = () =>
+        panel.current?.querySelector('[role=alert], .bookNotice')?.scrollIntoView({ block: 'center' })
+      if (currentIssue !== issue) setTimeout(scroll, 0)
+      else scroll()
       return
     }
-    if (!correct || !contactSchema.safeParse(contact).success) {
-      tell('请填写联系人及有效的手机号或邮箱。')
+    const parsed = contactSchema.safeParse(current)
+    if (parsed.success && correct) {
+      tell('')
+      report('')
+      setModal('email')
       return
     }
-    tell('')
-    report('')
-    setModal('email')
+    if (!parsed.success) {
+      if (!current.name.trim() || !current.address.trim()) {
+        tell('请填写联系人及有效的手机号或邮箱。')
+      } else {
+        const keys = new Set(parsed.error.issues.map((i) => String(i.path[0])))
+        tell(
+          keys.has('address')
+            ? '手机号或邮箱格式不正确，请检查后重试。'
+            : keys.has('date')
+              ? '期望到货日格式不正确，请重新选择。'
+              : keys.has('name')
+                ? '联系人限 1–40 个字符，请检查后重试。'
+                : keys.has('note')
+                  ? '采购备注限 300 字以内，请精简后重试。'
+                  : '采购需求信息不完整或有误，请核对后重试。',
+        )
+      }
+    } else {
+      tell('采购数量需为 10 到 500 之间的整数。')
+    }
   }
   async function submit() {
     if (busy) return
@@ -923,11 +964,12 @@ export default function Configurator({
       {label}
       <input
         type={key === 'date' ? 'date' : 'text'}
+        data-contact={key}
         value={contact[key]}
         maxLength={limit}
         placeholder={placeholder}
         onChange={(e) => {
-          setContact({ ...contact, [key]: e.target.value })
+          setContact({ ...contact, ...readContactFields(), [key]: e.target.value })
           tell('')
         }}
       />
@@ -1367,7 +1409,7 @@ export default function Configurator({
                     change={updateNeeds}
                     arrival={field('期望到货日', 'date', '', 10)}
                   />
-                  {issue && !pending && <p role="alert">{issue}</p>}
+                  {issue && (!pending || issue === timing) && <p role="alert">{issue}</p>}
                   {field('联系人', 'name', '请填写姓名', 40)}
                   {field('手机或邮箱', 'address', '供厂家联系您确认打样', 120)}
                   <Accordion type="single" collapsible className="folds">
@@ -1389,11 +1431,12 @@ export default function Configurator({
           <footer>
             <DeliveryCheck
               status={delivery}
+              timing={timing}
               contact={contact}
               needs={guideNeeds}
               total={total}
               disabled={!!latest || !correct || hold}
-              onDate={(date) => setContact({ ...contact, date })}
+              onDate={(date) => setContact({ ...contact, ...readContactFields(), date })}
               onSample={(sample) => {
                 updateNeeds({ sample })
               }}

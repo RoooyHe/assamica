@@ -67,7 +67,7 @@ export const deliverySchema = z
     edition: z.string().max(50),
   })
   .strict()
-  .refine((v) => !v.reviewDate || (v.sample && (!v.date || v.reviewDate <= v.date)))
+  .refine((v) => !v.reviewDate || (v.sample && (!v.date || v.reviewDate < v.date)))
 export type Demand = z.infer<typeof deliverySchema>
 
 // Only attributes affecting price or lead time are needed for an estimate.

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { active, initial, quote, defaultCatalog as book } from '../lib/catalog.ts'
-import { adjust, compact, type Supply } from '../lib/supply.ts'
+import { adjust, compact, deliverySchema, type Supply } from '../lib/supply.ts'
 import { schedule, evaluate } from '../server/supply.ts'
 import { openStore, place } from '../server/orders.ts'
 import { GET, PUT } from '../app/api/admin/supply/route.ts'
@@ -35,6 +35,13 @@ function factory(): Supply {
   }
 }
 const start = '2028-02-20'
+test('D12 交期测算要求约定看样日早于期望到货日，同日到货不成立', () => {
+  const demand = { config: compact(active(initial())), sample: true, edition: book.edition }
+  assert.equal(deliverySchema.safeParse({ ...demand, date: '2028-03-02', reviewDate: '2028-03-02' }).success, false)
+  assert.equal(deliverySchema.safeParse({ ...demand, date: '2028-03-02', reviewDate: '2028-03-01' }).success, true)
+  assert.equal(deliverySchema.safeParse({ ...demand, date: '', reviewDate: '2028-03-02' }).success, true)
+  assert.equal(deliverySchema.safeParse({ ...demand, date: '2028-03-02', reviewDate: '2028-03-02', sample: false }).success, false)
+})
 test('D12 约定看样日在打样完成之后，生产需等到看样再安排', () => {
   const s = factory()
   const demand = { config: compact(active(initial())), date: '2028-03-02', sample: true, edition: s.edition }

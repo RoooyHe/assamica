@@ -64,6 +64,7 @@ export function useDelivery(
 }
 type Props = {
   status: ReturnType<typeof useDelivery>
+  timing: string
   contact: Contact
   needs?: Needs
   total: number
@@ -74,6 +75,7 @@ type Props = {
 }
 export default function DeliveryCheck({
   status,
+  timing,
   contact,
   needs,
   total,
@@ -123,7 +125,9 @@ export default function DeliveryCheck({
             先打样
           </label>
         </div>
-        {error ? (
+        {timing ? (
+          <p role="alert" className={styles.report} data-risk="true">{timing}</p>
+        ) : error ? (
           <div className={styles.row}>
             {error}
             <button onClick={retry}>重新测算</button>

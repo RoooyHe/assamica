@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { active, configSchema, defaultCatalog as book, initial, quote } from '../lib/catalog.ts'
+import { active, configSchema, contactSchema, defaultCatalog as book, initial, quote } from '../lib/catalog.ts'
 import { applyIntent, budget, designFeedback, question, recommend, type Selection } from '../lib/advisor.ts'
 import { intentSchema, mergeDesign, parseLocal } from '../lib/advisorIntent.ts'
+import { inquirySchema } from '../lib/inquiry.ts'
 import { hasOverlap, orientSign, orientTitle, placement, size } from '../lib/placement.ts'
 
 const now = '2026-12-27'
@@ -40,6 +41,26 @@ test('采购需求变更保留原话、前后值和失效提示', () => {
   assert.match(event?.before || '', /quantity=未填写/)
   assert.match(event?.after || '', /quantity=500/)
   assert.ok(event?.invalidates?.includes('报价'))
+})
+
+test('连续对话的需求变更时间线始终符合询价校验，联系人不会被误判', () => {
+  const raw = '500盒伴手礼送昆明，自有品牌，9月10日到货，茶样，9月3日看样\n请尽快确认'
+  let s = applyIntent(start(), parseLocal(raw, book, now, question(start())), book, now, raw)
+  const contact = { ...s.contact, name: '坚', address: 'buyer@example.org' }
+  assert.equal(inquirySchema.safeParse(contact.inquiry).success, true)
+  assert.equal(contactSchema.safeParse(contact).success, true)
+  const event = s.needs.timeline?.at(-1)
+  assert.doesNotMatch(event?.value ?? '', /[\r\n]/)
+  assert.doesNotMatch(event?.raw ?? '', /[\r\n]/)
+  assert.equal(event?.unit, 'purpose、quantity、city、sample、sampleKind、reviewDate、brand')
+  for (let i = 0; i < 60; i++) {
+    s = applyIntent(s, { purpose: `第${i}批` }, book, now, `用途改为第${i}批`)
+  }
+  assert.equal(s.needs.timeline?.length, 50)
+  assert.ok(s.needs.timeline?.every((row) => row.stage <= 20))
+  assert.equal(s.needs.timeline?.at(-1)?.unit, 'purpose')
+  assert.equal(inquirySchema.safeParse(s.contact.inquiry).success, true)
+  assert.equal(contactSchema.safeParse({ ...s.contact, name: '坚', address: 'buyer@example.org' }).success, true)
 })
 
 test('落款方向可单独切换、连续修改或与标题组合，不误改文字和其他包装面', () => {
