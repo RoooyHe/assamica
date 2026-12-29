@@ -367,15 +367,16 @@ export function record(db: DatabaseSync, input: unknown) {
     const confirming = state === '已确认' && !lock
     const plan = parsed.data.plan
     let changed = false
-    if (plan) {
+    if (plan || confirming) {
       const prior = db
         .prepare('SELECT plan FROM inquiryPlans WHERE id=? ORDER BY revision DESC LIMIT 1')
         .get(id)
       const old: Plan = prior ? JSON.parse(String(prior.plan)) : emptyPlan(entry.reviewDate ?? '')
-      changed = JSON.stringify(old) !== JSON.stringify(plan)
-      const error = planIssue(entry, plan)
+      const effective = plan ?? old
+      changed = !!plan && JSON.stringify(old) !== JSON.stringify(plan)
+      const error = planIssue(entry, effective, lock ? old : undefined)
       if (error) return { code: 422, error }
-      if (old.reviewDate !== plan.reviewDate && (lock || confirming))
+      if (old.reviewDate !== effective.reviewDate && (lock || confirming))
         return { code: 409, error: '请在锁定排期前单独保存看样日并重新核对排期。' }
     }
     if (entry.state === state && !memo && !confirming && !changed)

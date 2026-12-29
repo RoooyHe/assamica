@@ -1431,6 +1431,7 @@ export default function Configurator({
           <footer>
             <DeliveryCheck
               status={delivery}
+              timing={timing}
               contact={contact}
               needs={guideNeeds}
               total={total}

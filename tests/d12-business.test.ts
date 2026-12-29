@@ -25,16 +25,16 @@ function store(t: TestContext) {
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }) })
   return db
 }
-function input(book: Catalog, perBox = 10) {
+function input(book: Catalog, perBox = 10, quantity = 500) {
   const d = initial(book)
-  d.quantity = 500
+  d.quantity = quantity
   d.form = 'loose'
   d.loose.sachet = { perBox, grams: 5 }
   const config = active(d)
   const contact: Contact = {
     name: '测试采购人', address: 'buyer@example.com', note: '私密采购备注', date: '2099-09-10', sample: true,
     inquiry: { mode: '现款换包装', scope: '只换外盒', purpose: '伴手礼', brand: '自有品牌',
-      city: '昆明', quantity: 500, form: 'loose', perBox, grams: 5, sampleKind: '包装样' },
+      city: '昆明', quantity, form: 'loose', perBox, grams: 5, sampleKind: '包装样' },
   }
   return { config, contact, confirmed: true, key: randomUUID(), expectedFen: quote(config, book).total, edition: book.edition }
 }
@@ -186,4 +186,41 @@ test('D12 跟进边界 · 缺少责任人、错误日期、无效承诺及冲突
   assert.match(planIssue(research, { ...emptyPlan(), supply: '可供货', promised: '2099-09-01' }), /研发/)
   assert.equal(record(db, { id, state: '跟进中', revision: 0, memo: '',
     plan: { ...emptyPlan(), reviewDate: '2099-09-09', supply: '可供货', promised: '2099-09-10' } }).code, 200)
+})
+
+test('旧单确认排期时即使未提交计划也要检查原始看样日，单独修正后可确认', (t) => {
+  const db = store(t)
+  const request = input(current(db), 10, 10)
+  const id = String(place(db, request).id)
+  // Simulate an order accepted before same-day sampling was disallowed.
+  db.prepare("UPDATE orders SET snapshot=json_set(snapshot,'$.request.contact.inquiry.reviewDate',?) WHERE id=?")
+    .run(request.contact.date, id)
+  const confirm = { id, state: '已确认', revision: 0, memo: '' }
+  assert.equal(record(db, confirm).code, 422)
+  assert.equal(detail(db, id)!.locked, false)
+  const plan = emptyPlan('2099-09-09')
+  assert.equal(record(db, { ...confirm, state: '跟进中', plan }).code, 200)
+  assert.equal(record(db, { ...confirm, revision: 1 }).code, 200)
+  assert.equal(detail(db, id)!.locked, true)
+})
+
+test('已锁定的旧单可保留同日安排并更新跟进信息，不能修改看样日或新增同日承诺', (t) => {
+  const db = store(t)
+  const id = String(place(db, input(current(db), 10, 10)).id)
+  const plan = { ...emptyPlan('2099-09-09'), supply: '可供货' as const }
+  const confirm = { id, state: '已确认', memo: '' }
+  assert.equal(record(db, { ...confirm, state: '跟进中', revision: 0, plan }).code, 200)
+  assert.equal(record(db, { ...confirm, revision: 1 }).code, 200)
+  // Restore the arrival date of a legacy locked order without changing its reservation.
+  db.prepare("UPDATE orders SET snapshot=json_set(snapshot,'$.request.contact.date',?) WHERE id=?")
+    .run(plan.reviewDate, id)
+  const update = { ...confirm, revision: 2 }
+  assert.equal(record(db, { ...update, plan: { ...plan, reviewDate: '2099-09-08' } }).code, 409)
+  assert.equal(record(db, { ...update, plan: { ...plan, promised: plan.reviewDate } }).code, 422)
+  assert.equal(record(db, { ...update, plan: { ...plan, owner: '阿明' } }).code, 200)
+  const saved = detail(db, id)!
+  assert.equal(saved.plan.owner, '阿明')
+  assert.equal(saved.locked, true)
+  const legacy = { ...plan, promised: plan.reviewDate }
+  assert.equal(planIssue(saved, { ...legacy, action: '联系采购商' }, legacy), '')
 })
