@@ -14,7 +14,7 @@ const timelineEventSchema = z.object({
   source: z.enum(inquirySources),
   field: line.max(40),
   value: timelineText,
-  unit: line.max(30).optional(),
+  unit: timelineText.optional(),
   // Optional provenance fields are kept with older timeline rows for a
   // compatible migration. They let the live demo explain what changed and
   // why a previous estimate or promise is no longer valid.
@@ -50,8 +50,8 @@ export const inquirySchema = z.object({
 export type Inquiry = z.infer<typeof inquirySchema>
 
 export function timingIssue({ date, inquiry }: Contact) {
-  return date && inquiry?.reviewDate && inquiry.reviewDate > date
-    ? '约定看样日晚于期望到货日，请调整看样日或到货日。'
+  return date && inquiry?.reviewDate && inquiry.reviewDate >= date
+    ? '约定看样日必须早于期望到货日，请调整看样日或到货日。'
     : ''
 }
 

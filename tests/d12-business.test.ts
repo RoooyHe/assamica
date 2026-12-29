@@ -167,15 +167,23 @@ test('D12 跟进边界 · 缺少责任人、错误日期、无效承诺及冲突
   const db = store(t)
   const id = String(place(db, input(current(db))).id)
   for (const patch of [{ nextDate: today() }, { nextDate: today(), owner: '甲' },
-    { reviewDate: '2099-09-11' }, { reviewDate: '2099-02-30' }, { promised: '2099-09-01' },
+    { reviewDate: '2099-09-11' }, { reviewDate: '2099-09-10' }, { reviewDate: '2099-02-30' },
+    { promised: '2099-09-01' },
     { promised: '2099-09-01', reviewDate: '2099-09-02', supply: '可供货' },
+    { promised: '2099-09-08', reviewDate: '2099-09-08', supply: '可供货' },
     { done: ['recipe'] }, { done: ['logo', 'logo'] }, { supply: '自动确认' }]) {
     assert.equal(record(db, { id, state: '跟进中', revision: 0, memo: '', plan: { ...emptyPlan(), ...patch } }).code, 422)
   }
+  const brief = { arrival: '2099-09-10', sample: 1, sampleKind: '包装样', brand: '自有品牌', inquiryMode: '现款换包装' }
+  assert.match(planIssue(brief, { ...emptyPlan(), reviewDate: '2099-09-10' }), /看样日必须早于期望到货日/)
+  assert.match(planIssue(brief, { ...emptyPlan(), reviewDate: '2099-09-09', supply: '可供货', promised: '2099-09-09' }), /承诺到货日必须晚于约定看样日/)
+  assert.equal(planIssue(brief, { ...emptyPlan(), reviewDate: '2099-09-09', supply: '可供货', promised: '2099-09-10' }), '')
   assert.equal(detail(db, id)?.revision, 0)
   assert.equal(detail(db, id)?.history.length, 0)
   const research = { ...detail(db, id)!, inquiryMode: '开发新茶款', sample: 0 }
   assert.ok(tasks(research).includes('recipe'))
   assert.ok(!tasks(research).includes('sample'))
   assert.match(planIssue(research, { ...emptyPlan(), supply: '可供货', promised: '2099-09-01' }), /研发/)
+  assert.equal(record(db, { id, state: '跟进中', revision: 0, memo: '',
+    plan: { ...emptyPlan(), reviewDate: '2099-09-09', supply: '可供货', promised: '2099-09-10' } }).code, 200)
 })

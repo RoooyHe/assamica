@@ -46,9 +46,9 @@ export function tasks(order: Brief) {
 export function planIssue(order: Brief, plan: Plan) {
   if (plan.nextDate && (!plan.owner.trim() || !plan.action.trim())) return '安排下次跟进时请填写负责人和下一步事项。'
   if (plan.reviewDate && order.sample === 0) return '采购商已选择无需打样。'
-  if (plan.reviewDate && order.arrival && plan.reviewDate > order.arrival) return '看样日晚于期望到货日，请先与采购商协调。'
+  if (plan.reviewDate && order.arrival && plan.reviewDate >= order.arrival) return '看样日必须早于期望到货日，请先与采购商协调。'
   if (plan.promised && plan.supply !== '可供货') return '请先核实可供货，再填写厂家承诺到货日。'
-  if (plan.promised && plan.promised < plan.reviewDate) return '厂家承诺到货日不能早于约定看样日。'
+  if (plan.promised && plan.reviewDate && plan.promised <= plan.reviewDate) return '厂家承诺到货日必须晚于约定看样日。'
   if (plan.promised && order.inquiryMode === '开发新茶款') return '研发询价需定样后另行建单确认交期。'
   if (plan.done.some((key) => !tasks(order).includes(key))) return '请复核本单的核实事项。'
   return ''

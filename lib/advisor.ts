@@ -19,7 +19,7 @@ import {
   type Lot,
 } from './catalog.ts'
 import { intentSchema, today, type Intent } from './advisorIntent.ts'
-import { inquiryFields, inquirySchema, specQuestion, timingIssue, type Inquiry } from './inquiry.ts'
+import { inquiryFields, inquirySchema, specQuestion, timingIssue, type Inquiry, type InquiryTimelineEvent } from './inquiry.ts'
 import { applyLayout } from './advisorLayout.ts'
 import { hasOverlap, placement, size, type Surface } from './placement.ts'
 import type { View } from './scene.ts'
@@ -84,7 +84,7 @@ const timelineKeys = [
 function timelineValue(value: unknown) {
   if (value === undefined || value === null || value === '') return '未填写'
   if (typeof value === 'boolean') return value ? '是' : '否'
-  return String(value).slice(0, 160)
+  return String(value).replace(/\s+/g, ' ').slice(0, 160)
 }
 
 /** Add a provenance-bearing row when a live buyer turn changes procurement needs. */
@@ -94,24 +94,28 @@ export function appendInquiryChange(previous: Needs, next: Needs, raw: string, a
   const prior = Array.isArray(previous.timeline) ? previous.timeline : []
   const before = changed.map((key) => `${key}=${timelineValue(previous[key])}`).join('，')
   const after = changed.map((key) => `${key}=${timelineValue(next[key])}`).join('，')
+  const value = raw.replace(/\s+/g, ' ').trim().slice(0, 180).trim() || '采购需求更新'
   const invalidates = changed.some((key) => ['mode', 'flavor', 'quantity', 'perBox', 'grams', 'total', 'unit'].includes(key))
     ? ['报价', '起订量与排期']
     : []
+  const event: InquiryTimelineEvent = {
+    stage: Math.min(20, Math.max(0, ...prior.map((event) => event.stage)) + 1),
+    source: '采购商',
+    field: '需求变更',
+    value,
+    unit: changed.join('、').slice(0, 180),
+    raw: value,
+    before: before.slice(0, 180).trim(),
+    after: after.slice(0, 180).trim(),
+    reason: '采购商在当前询价中明确修改了需求',
+    invalidates,
+    at,
+  }
   return {
     ...next,
-    timeline: [...prior, {
-      stage: Math.max(0, ...prior.map((event) => event.stage)) + 1,
-      source: '采购商',
-      field: '需求变更',
-      value: raw.trim().slice(0, 180) || '采购需求更新',
-      unit: changed.join('、'),
-      raw: raw.trim().slice(0, 180) || '采购需求更新',
-      before: before.slice(0, 180),
-      after: after.slice(0, 180),
-      reason: '采购商在当前询价中明确修改了需求',
-      invalidates,
-      at,
-    }],
+    // Every row must fit inquirySchema's timeline bounds, otherwise a valid
+    // contact would fail validation after someone chats with the advisor.
+    timeline: [...prior, event].slice(-50),
   }
 }
 
