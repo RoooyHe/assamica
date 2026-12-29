@@ -776,7 +776,11 @@
 .sidebarGroup button.active svg { color: var(--green); }
 .sidebarFooter { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 12px 0; border-top: 1px solid #edf1ed; color: #8a978e; font-size: 11px; }
 .sidebarDot { width: 6px; height: 6px; border-radius: 50%; background: #2d9b67; }
-.factoryMain { min-width: 0; }
+.factoryMain { display: block; min-width: 0; height: auto; }
+@media screen and (width > 900px) {
+  .factoryShell { height: calc(100dvh - 72px); }
+  .factoryMain { overflow-y: auto; }
+}
 .factory .factoryBody { width: min(100%, 1440px); margin: 0; padding: clamp(28px, 4vw, 54px) clamp(22px, 4vw, 62px) 90px; }
 .factory .headRow { align-items: flex-start; gap: 24px; }
 .pageHeading { min-width: 0; }

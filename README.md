@@ -113,4 +113,16 @@ tests/        Node test suite
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Copyright (c) 2026 Roy He
+
+Assamica is licensed under the [GNU General Public License, version 3 only](LICENSE)
+(`GPL-3.0-only`). Commercial use is allowed.
+
+When distributing copies, preserve the required notices and include the license.
+If you distribute a modified version, mark your changes and their dates and
+license the entire covered work under GPLv3. If you distribute binaries, make
+the complete corresponding source available to recipients as required by section 6.
+
+Third-party components retain their own licenses, including the
+[shadcn components](app/ui/LICENSE.md). This change does not revoke rights
+already granted under the MIT License for earlier versions.
